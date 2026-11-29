@@ -105,6 +105,11 @@ export default class UIScene extends Phaser.Scene {
         const startX = -width/2;
         const startY = -100;
 
+        if(this.decisionContainer!=null) {
+          this.decisionContainer.destroy();
+          this.decisionContainer = null;  
+        };
+
         this.decisionContainer = this.add.container(this.scale.width/2, this.scale.height/2).setDepth(10);
         const TitlefontStyle ={
             fontFamily:'Arial',
@@ -242,9 +247,9 @@ export default class UIScene extends Phaser.Scene {
         this.subTileInfoContainer.setVisible(false);
 
     }
-    renderSubTileInfo(data, isVisible=false){
+    renderSubTileInfo(data, isVisible=false, isReadOnly=false){
         if(isVisible){
-             renderSubModal( this, data);
+             renderSubModal( this, data, isReadOnly);
         }else{
             if(this.subTileInfoContainer) {
                 this.subTileInfoContainer.destroy();
@@ -327,7 +332,7 @@ export default class UIScene extends Phaser.Scene {
         const infoTxt =this.add.text(startX+20, this.scale.height/2-40, `storageID: `, fontStyle).setOrigin(0).setFontSize(18);
 
         const facilityContainer = this.add.container(startX, startY+90);
-        const facilityBg = this.add.rectangle(10, 0, 280,380, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
+        const facilityBg = this.add.rectangle(10, 10, 280,530, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
         const facilityTxt = this.add.text(20, 10, LanguageData.getText('facility') ,fontStyle).setOrigin(0);
 
         const facilitySlot = this.add.text(280,10, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right');
@@ -489,9 +494,10 @@ export default class UIScene extends Phaser.Scene {
                 const container = this.make_tileInfoContainer(tileData.team, data, items.facilityContainer.x +15 ,items.facilityContainer.y +i*70 +45);
                  container.on('pointerdown', () => {
                     //서브항목 호출
-                    if(tileData.team!=1) return;
+                    
+                    //if(tileData.team!=1) return;
                     this.calculateData();
-                    this.renderSubTileInfo(data, true);
+                    this.renderSubTileInfo(data, true, tileData.team!=1);
                     this.forceUpdateTileInfo();
                     this.renderResourceBar();
                 });
@@ -534,7 +540,9 @@ export default class UIScene extends Phaser.Scene {
                         }
                         
                         tileData.team = 1;
+                        resData.mergeRes( GameData.saveData.storageID, tileData.storageID, true);
                         tileData.storageID = GameData.saveData.storageID;
+
 
                         //자원통합?
                         /*
@@ -550,9 +558,11 @@ export default class UIScene extends Phaser.Scene {
                         this.forceUpdateTileInfo();
                         this.renderResourceBar();
                     }
-                    this.make_tileDecisionInfo(LanguageData.getText('txt_capture'),
+                    const decition = this.make_tileDecisionInfo(LanguageData.getText('txt_capture'),
                         `${LanguageData.getText('txt_captureinfo')}\n\n Fuel: -${path.length}`,
                         confirm1, confirm2);
+                    
+
 
                 })
             }
@@ -613,7 +623,7 @@ export default class UIScene extends Phaser.Scene {
                 addFacilityBt.on('pointerdown', () => {
                     if(tileData.team==1){
                         if(addFacilityBt.itemData !=null){
-                            this.renderSubTileInfo(addFacilityBt.itemData, true);
+                            this.renderSubTileInfo(addFacilityBt.itemData, true, tileData.team!=1);
                         }
                         this.forceUpdateTileInfo();
                         this.renderResourceBar();
@@ -683,9 +693,19 @@ export default class UIScene extends Phaser.Scene {
             if(items.tileImage)  items.tileImage.setTexture(`tile_${tileData.tag}` ?? 'tile_fog');
 
             items.titleText.setText( 
-                `${LanguageData.getText( tileData.tag)} (${tileData.q},${tileData.r}) ${tileData.team>0? 'team '+tileData.team :''}` );
+                `${LanguageData.getText( tileData.tag)} (${tileData.q},${tileData.r}) ` ); //${tileData.team>0? 'team '+tileData.team :''}
             
-            items.infoText.setText(` ${tileData.storageID}`)
+            const nonHouse = tileData.pop.length - resData.getRes(tileData.storageID).house;
+            if(nonHouse>0){
+                items.infoText.setText(`** ${nonHouse} members need house `);
+            }else if(tileData.pop<=0){
+                items.infoText.setText(`** There are no mans in this tile`);
+            }
+            else{
+                items.infoText.setText(` `);
+            }
+            
+            
             this.renderTileInfoList( tileData);
             
             let num = 0;
@@ -698,6 +718,7 @@ export default class UIScene extends Phaser.Scene {
             this.captureButton.setVisible(false)
             items.titleText.setText(`미탐험지역`)
             items.facilityText.setText( `${LanguageData.getText('facility')} `  );
+            items.infoText.setText('');
             this.clearTileInfoList();
         }
         

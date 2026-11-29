@@ -2,7 +2,7 @@ import {  GameData } from "./core/data.js";
 import { createFacilityData } from './core/facilities.js';
 import { LanguageData } from "./translate.js";
 
-export function renderSubModal(scene, data){
+export function renderSubModal(scene, data, isReadOnly =false){
     
     if(scene.subTileInfoContainer){
         scene.subTileInfoContainer.destroy();
@@ -144,7 +144,7 @@ export function renderSubModal(scene, data){
     if(data.state =='active'){
         switch(data.type){
             case 'house':
-                 renderSubModal_house(scene, container, data);
+                 renderSubModal_house(scene, container, data, isReadOnly);
                 //renderSubModalBar(scene, container,data);
                 break;
             
@@ -162,7 +162,7 @@ export function renderSubModal(scene, data){
         renderSubModal_add(scene,container, data);
     }
     if(data.isWorkable ){
-        renderSubModal_workable(scene, container, data );
+        renderSubModal_workable(scene, container, data, isReadOnly);
         renderSubModalBar(scene, container,data);
     }
     
@@ -254,7 +254,8 @@ function renderSubModal_facility(scene, container, data){
 
 
 
-function renderSubModal_workable(scene, container, data){
+function renderSubModal_workable(scene, container, data, isReadOnly=false){
+    
     const items = container.items;
     
     const btDel = scene.makeButton(items.startX+150, items.startY+360, 240,50, LanguageData.getText('demolition'));
@@ -287,15 +288,15 @@ function renderSubModal_workable(scene, container, data){
             //건설완료 조건문 끝
             
             items.infoText.setText(`Max Labor : ${data.maxLaborBackup}\nEstimate income: \n   (Rad debuff: -${ Math.ceil(data.radDebuf*1000)/10}%)\n`);
-            if(data.output!=null){
-                const xp =( data.amount>0 ? (data.labor>0 ? data.labor : 1) : 0 ) * (data.radDebuf ?? 1);
+            if(data.output!=null ){
+                const xp = isReadOnly? 1 : ( data.amount>0 ? (data.labor>0 ? data.labor : 1) : 0 ) * (data.radDebuf ?? 1);
                 for(let i =0 ; i<data.output.length;i++){
                     const item = data.output[i];
                     const per = item.percentage<1 ? `(${Math.floor( item.percentage*100)}%)` : '';
                     if(item.min < item.max){
                         items.infoText.text += `+ ${item.tag}: +${Math.ceil(item.min *xp)}~${Math.ceil(item.max*xp)} ${per}\n`;
                     }else{
-                        items.infoText.text += `+ ${item.tag}: +${Math.ceil(item.max)} ${per}\n`;
+                        items.infoText.text += `+ ${item.tag}: +${Math.ceil(item.max)} (rarely)\n`;
                     }
                     
                 }
@@ -343,7 +344,11 @@ function renderSubModal_workable(scene, container, data){
             }
         }
     });
-    
+    if(isReadOnly){
+        btDown.setVisible(false);
+        btUp.setVisible(false);
+        laborText.setVisible(false);
+    }
 }
 
 function renderSubModal_add(scene, container, data){
@@ -416,7 +421,7 @@ function renderSubModal_add(scene, container, data){
     return container;
 }
 
-function renderSubModal_house(scene, container, data){
+function renderSubModal_house(scene, container, data, isReadOnly=false){
     const items = container.items;
     items.infoText.y = items.startY+100;
     items.resourceText.setVisible(true);
@@ -430,8 +435,12 @@ function renderSubModal_house(scene, container, data){
 
             items.infoText.setText(`${LanguageData.getText('houseMember')}: ${data.pop.length}\n`);
             for(let n =0 ;n< data.pop.length; n++){
-                const person = data.pop[n];
-                items.infoText.text += `* ${person.tag}(${person.age}) | [${person.hunger},${person.thirst},${person.happy}]\n`
+                if(isReadOnly){
+                    items.infoText.text +=`??? \n`
+                }else{
+                    const person = data.pop[n];
+                    items.infoText.text += `* ${person.tag}(${person.age}) | [${person.hunger},${person.thirst},${person.happy}]\n`
+                }
             }
         }
     }

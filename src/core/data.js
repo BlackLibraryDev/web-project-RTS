@@ -75,10 +75,37 @@ export const res0 = {
     pop:[],
     miscs:[],
     foods:[],
+    weapons:[],
+
 }
 // 실제 세이브 파일(JSON)에 저장될 순수 데이터 객체
 export const storageData = {};
 
+export function sumResObjects(resA = {}, resB = {}) {
+    const result = {
+        ...resA,
+        foods: (resA.foods || []).map(item => ({ ...item })),
+        miscs: (resA.miscs || []).map(item => ({ ...item })),
+        weapons: (resA.weapons || []).map(item => ({ ...item })),
+        pop: (resA.pop || []).map(item => ({ ...item }))
+    };
+
+    for (const [key, val] of Object.entries(resB)) {
+        if (key === 'foods' || key === 'miscs'|| key === 'weapons'|| key === 'pop') {
+            for (const item of val || []) {
+                const existing = result[key].find(
+                    el => el.tag === item.tag && (el.freshDay ?? null) === (item.freshDay ?? null)
+                );
+                if (existing) existing.num += (Number(item.num) || 0);
+                else result[key].push({ ...item });
+            }
+        } else if (typeof val === 'number') {
+            result[key] = (Number(result[key]) || 0) + val;
+        }
+    }
+
+    return result;
+}
 // 창고 데이터 접근 및 조작 유틸리티
 export const resData = {
     // 1. storageID가 없으면 기본 구조 생성 후 반환, 있으면 기존 객체 참조 반환
@@ -103,7 +130,63 @@ export const resData = {
                     }
                 }
              }
+             if(target.weapons !=null && Array.isArray(target.weapons)){
+                for (let i = target.weapons.length - 1; i >= 0; i--) {
+                    if ((Number(target.weapons[i].num) || 0) <= 0) {
+                        target.weapons.splice(i, 1);
+                    }
+                }
+             }
         };
+    },
+    
+    /**
+     * 두 창고(sourceID -> targetID)의 자원을 하나로 합칩니다.
+     * @param {string} targetID - 자원을 흡수할 대상 창고 ID
+     * @param {string} sourceID - 합쳐질 원본 창고 ID
+     * @param {boolean} removeSource - 합친 후 sourceID 창고 삭제 여부 (기본값: true)
+     */
+    mergeRes(targetID, sourceID, removeSource = true) {
+        if (!targetID || !sourceID || targetID === sourceID) return;
+        if (!storageData[sourceID]) return; // 합칠 원본 데이터가 없으면 종료
+
+        const target = this.getRes(targetID);
+        const source = storageData[sourceID];
+
+        // 배열 스택 병합 헬퍼 (tag와 freshDay가 같으면 수량 합산, 다르면 새 항목으로 복사 추가)
+        const mergeItemPool = (targetPool, sourcePool) => {
+            if (!Array.isArray(sourcePool)) return;
+            for (const item of sourcePool) {
+                const addNum = Number(item.num) || 0;
+                if (addNum <= 0) continue;
+
+                const existing = targetPool.find(
+                    el => el.tag === item.tag && (el.freshDay ?? null) === (item.freshDay ?? null)
+                );
+
+                if (existing) {
+                    existing.num = (Number(existing.num) || 0) + addNum;
+                } else {
+                    targetPool.push({ ...item, num: addNum });
+                }
+            }
+        };
+
+        // 1. source의 모든 키를 순회하며 타입에 맞게 합산
+        for (const [key, val] of Object.entries(source)) {
+            if (key === 'foods') {
+                mergeItemPool(target.foods, val);
+            } else if (key === 'miscs') {
+                mergeItemPool(target.miscs, val);
+            } else if (typeof val === 'number') {
+                target[key] = (Number(target[key]) || 0) + val;
+            }
+        }
+
+        // 2. 병합 완료 후 기존 source 창고 정리
+        if (removeSource) {
+            delete storageData[sourceID];
+        }
     },
     setResValue(tag, value = 0) {
         if (!tag) return;
@@ -134,6 +217,8 @@ export const resData = {
                 pop:[],
                 miscs:[],
                 foods:[],
+                weapons:[],
+
             };
         }
         return storageData[storageID];
