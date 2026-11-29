@@ -477,7 +477,29 @@ function renderSubModalBar(scene, container, data){
     }
     return container;
 }
+export function renderingPercentBar( scene, data ){
+    const startX = data.startX?? 0;
+    const startY = data.startY?? 0;
+    const width = data.width ?? 100;
+    const height = data.height ?? 10;
 
+    const color = data.color ?? 0x00ff00; 
+    const overColor = data.overColor ?? 0xff0022;
+    
+
+    const percentage = data.amount / data.maxAmount ; // 비율 계산 (0 ~ 1)       
+
+    const bar = scene.add.graphics();
+    bar.fillStyle( percentage>1? 0xff6644: 0x333333, 1); // 어두운 회색 배경
+    bar.fillRect(startX, startY, width, height);
+    // [잔여량 게이지 상자] 게이지가 차오르는 색상 (예: 녹색 0x00ff00)
+    if (percentage > 0) {
+        bar.fillStyle( percentage>1?  overColor : color, 1); 
+        bar.fillRect(startX, startY, width * (percentage>1? Phaser.Math.Clamp( percentage-1,0,1) : percentage ), height);
+    }
+    return {bar:bar, amount:data.amount, maxAmount:data.maxAmount, percentage:percentage};
+    
+}
 function renderPercentageBar(scene,  data, startX, startY, width, height=10){
     const amount = data.state=='building'? data.buildTime : data.amount;
     const maxAmount= data.state=='building'? data.maxBuildTime : data.maxAmount;

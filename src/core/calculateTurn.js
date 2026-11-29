@@ -59,9 +59,11 @@ export function calculateResourceData(scene, isTurnEnd=false){
             const team = mapdata.team;
 
             const res = resData.getRes(mapdata.storageID);
-             res.labor += mapdata.pop.length;
+            res.labor += mapdata.pop.length;
             res.maxLabor += mapdata.pop.length;
-           res.pop = [... res.pop , ...mapdata.pop]
+            res.pop = [... res.pop , ...mapdata.pop];
+
+            mapdata.house = 0;
             for(let i = 0; i < facility.length ; i++){
                 const facil = facility[i];
                 
@@ -82,9 +84,10 @@ export function calculateResourceData(scene, isTurnEnd=false){
 
                     }
                     
+                    
                     facil.amount = facil.pop.length;
                     res.house+= facil.maxAmount;
-                    
+                    mapdata.house += facil.maxAmount;
                     //res.maxLabor+= facil.maxAmount;
                     
                 }

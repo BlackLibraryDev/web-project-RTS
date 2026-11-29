@@ -4,7 +4,7 @@ import { LanguageData } from './translate.js';
 import { GameData, resData } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
-import { renderSubModal } from './UIinfoModal.js';
+import { renderingPercentBar, renderSubModal } from './UIinfoModal.js';
 
 export const zoomRato = {ratio:0.001, min:0.5, max:2.5};
 
@@ -82,11 +82,11 @@ export default class UIScene extends Phaser.Scene {
             // 1. 이미 타이머가 돌고 있다면 중단 및 초기화
             this.repeatTimer.remove();
             this.repeatTimer = null;
-            console.log('반복 중단');
+            //console.log('반복 중단');
             this.endTurnButton.nameText.setText(`⏸ ${'EndTurn' }`);
         } else {
             // 2. 타이머가 없다면 0.3초(300ms)마다 반복 시작
-            console.log('반복 시작');
+           //console.log('반복 시작');
             this.endTurnButton.nameText.setText(`▶ ${'EndTurn' }`);
             // (선택) 누르자마자 즉시 1번 실행하고 싶다면 아래 줄 주석 해제
             
@@ -329,10 +329,14 @@ export default class UIScene extends Phaser.Scene {
         const bar = this.add.graphics();
         const radTxt = this.add.text(startX+20, startY+60, 'Rad: ' , fontStyle).setOrigin(0).setFontSize(18);
 
+        const bar2 = this.add.graphics();
+        const popTxt = this.add.text(startX+20, startY+100, 'Pop: 5/4' , fontStyle).setOrigin(0).setFontSize(18);
+
+
         const infoTxt =this.add.text(startX+20, this.scale.height/2-40, `storageID: `, fontStyle).setOrigin(0).setFontSize(18);
 
-        const facilityContainer = this.add.container(startX, startY+90);
-        const facilityBg = this.add.rectangle(10, 10, 280,530, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
+        const facilityContainer = this.add.container(startX, startY+140);
+        const facilityBg = this.add.rectangle(10, 10, 280,480, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
         const facilityTxt = this.add.text(20, 10, LanguageData.getText('facility') ,fontStyle).setOrigin(0);
 
         const facilitySlot = this.add.text(280,10, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right');
@@ -352,6 +356,10 @@ export default class UIScene extends Phaser.Scene {
             titleText :titleTxt,
             bar:bar,
             radText:radTxt,
+
+            popBar:bar2,
+            popText:popTxt,
+            
             infoText:infoTxt,
             facilityList: facilityList,
             garrisonList: garrisonList,
@@ -364,7 +372,7 @@ export default class UIScene extends Phaser.Scene {
             facilityText:facilityTxt,
             garrisonText:garrisonTxt
         }
-        this.tileInfoContainer.add([menuBg,facilityContainer, garrisonContainer,  tileImage,bgGraphics, returnButton,titleTxt, radTxt,infoTxt ]);
+        this.tileInfoContainer.add([menuBg,facilityContainer, garrisonContainer,  tileImage,bgGraphics, returnButton,titleTxt, radTxt, popTxt, infoTxt ]);
 
         this.tileInfoContainer.setVisible(false);//기본값 안보이게
     }
@@ -464,26 +472,7 @@ export default class UIScene extends Phaser.Scene {
         this.captureButton.setVisible(false);
         const items = this.tileInfoContainer.items;
         //console.log(tileData.pop)
-        if(tileData.rad>0){
-            items.bar.clear();
-            const maxRad = 10;
-            const sx = items.startX+10;
-            const sy =  items.startY+80;
-            const percentage = tileData.rad / maxRad;        
-            items.bar = this.add.graphics();
-            items.bar.fillStyle(0x333333, 1); // 어두운 회색 배경
-            items.bar.fillRect(sx, sy, 280, 10);
-
-            // [잔여량 게이지 상자] 게이지가 차오르는 색상 (예: 녹색 0x00ff00)
-            if (percentage > 0) {
-                items.bar.fillStyle(0x00ff00, 1); 
-                items.bar.fillRect(sx,sy, 280 * percentage, 10);
-            }
-            this.tileInfoContainer.add(items.bar);
-            items.radText.setText( `Rad: ${tileData.rad}/${maxRad}(${ Math.ceil(percentage*1000)/10 }%)`)
-            items.bar.setVisible(true);
         
-        }
 
        if(tileData.facility.length>=0){
             items.facilityContainer.setVisible(true);
@@ -687,6 +676,27 @@ export default class UIScene extends Phaser.Scene {
         const items = this.tileInfoContainer.items;
         //디버그
         //console.log(tileData.res);
+        if(tileData.rad>0){
+            items.bar.clear();
+            const maxRad = 10;
+            const sx = items.startX+10;
+            const sy =  items.startY+80;
+            const percentage = tileData.rad / maxRad;        
+            items.bar = this.add.graphics();
+            items.bar.fillStyle(0x333333, 1); // 어두운 회색 배경
+            items.bar.fillRect(sx, sy, 280, 10);
+
+            // [잔여량 게이지 상자] 게이지가 차오르는 색상 (예: 녹색 0x00ff00)
+            if (percentage > 0) {
+                items.bar.fillStyle(0x00ff00, 1); 
+                items.bar.fillRect(sx,sy, 280 * percentage, 10);
+            }
+            this.tileInfoContainer.add(items.bar);
+            items.radText.setText( `Rad: ${tileData.rad}/${maxRad}(${ Math.ceil(percentage*1000)/10 }%)`)
+            items.bar.setVisible(true);
+        
+        }
+
 
         if(tileData.explored && tileData.tag != 'empty'){
 
@@ -695,14 +705,25 @@ export default class UIScene extends Phaser.Scene {
             items.titleText.setText( 
                 `${LanguageData.getText( tileData.tag)} (${tileData.q},${tileData.r}) ` ); //${tileData.team>0? 'team '+tileData.team :''}
             
-            const nonHouse = tileData.pop.length - resData.getRes(tileData.storageID).house;
+
+            const house = tileData.house;
+            const men = tileData.pop.length;
+            const nonHouse = men - house;
+            items.popBar.clear();
+
+            const bardata = renderingPercentBar(this, {amount:men, maxAmount:house, startX:items.startX+10, startY:items.startY+125, width:280, height:10});
+
+            items.popBar = bardata.bar;
+            this.tileInfoContainer.add(items.popBar);
+
+           
             if(nonHouse>0){
-                items.infoText.setText(`** ${nonHouse} members need house `);
-            }else if(tileData.pop<=0){
-                items.infoText.setText(`** There are no mans in this tile`);
+                items.popText.setText(`${nonHouse} members need house `);
+            }else if(men<=0){
+                items.popText.setText(`There are no mans in this tile`);
             }
             else{
-                items.infoText.setText(` `);
+                items.popText.setText(`pop: ${men}/${house} `);
             }
             
             
