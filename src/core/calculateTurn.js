@@ -261,9 +261,17 @@ export function calculateResourceData(scene, isTurnEnd=false){
                     const facil = facility[i];
                     
                     if(facil.type=='house'){
-                        facil.pop.sort((a, b) => a.hunger - b.hunger); //배고픔 순으로 정렬
-                        for(let n =0 ; n< facil.pop.length ; n++){
-                            const person = facil.pop[n];
+                        const array = [... facil.pop].sort((a, b) => a.hunger - b.hunger); //배고픔 순으로 정렬
+                        for(let n =0 ; n< array.length ; n++){
+                            const person = array[n];
+
+                            let add = 0;
+                            if(person.hunger >=3 && person.thirst>=3 ){
+                                if(person.happy<10)person.happy++;
+                            }else if(person.hunger <=0 || person.thirst<=0){
+                                if(person.happy>0) person.happy--;
+                            }
+
                             if(person.hunger>=0 ){
                                 
                                 if(team ==1 ){
@@ -276,7 +284,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
                                         resData.consumeFoods(mapdata.storageID, 1 );
                                         //if(team ==1)  delta.food--;
                                     }else{
-                                        person.hunger--;
+                                        if(person.hunger>0) person.hunger--;
                                     
                                     }
 
@@ -286,7 +294,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
 
                         
 
-                            if(person.hunger<0){
+                            if(person.hunger<=0 && person.happy <=0){
                                 if(team==1)  console.warn(`${person.tag}(${person.age})가 굶주림으로 사망했습니다/탈주했습니다` );
                                 facil.pop.splice(n,1);
                                 n--;

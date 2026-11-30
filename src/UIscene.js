@@ -337,9 +337,9 @@ export default class UIScene extends Phaser.Scene {
 
         const facilityContainer = this.add.container(startX, startY+140);
         const facilityBg = this.add.rectangle(10, 10, 280,480, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
-        const facilityTxt = this.add.text(20, 10, LanguageData.getText('facility') ,fontStyle).setOrigin(0);
+        const facilityTxt = this.add.text(20, 15, LanguageData.getText('facility') ,fontStyle).setOrigin(0);
 
-        const facilitySlot = this.add.text(280,10, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right');
+        const facilitySlot = this.add.text(280,15, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right');
 
         
 
@@ -677,23 +677,16 @@ export default class UIScene extends Phaser.Scene {
         //디버그
         //console.log(tileData.res);
         if(tileData.rad>0){
-            items.bar.clear();
             const maxRad = 10;
-            const sx = items.startX+10;
-            const sy =  items.startY+80;
-            const percentage = tileData.rad / maxRad;        
-            items.bar = this.add.graphics();
-            items.bar.fillStyle(0x333333, 1); // 어두운 회색 배경
-            items.bar.fillRect(sx, sy, 280, 10);
 
-            // [잔여량 게이지 상자] 게이지가 차오르는 색상 (예: 녹색 0x00ff00)
-            if (percentage > 0) {
-                items.bar.fillStyle(0x00ff00, 1); 
-                items.bar.fillRect(sx,sy, 280 * percentage, 10);
-            }
+            items.bar.clear();
+             const bardata = renderingPercentBar(this, 
+                {amount:tileData.rad, maxAmount:maxRad, startX:items.startX+10, startY:items.startY+80, width:280, height:10, 
+                    halfColor:0xff6644});
+            items.bar = bardata.bar;
             this.tileInfoContainer.add(items.bar);
-            items.radText.setText( `Rad: ${tileData.rad}/${maxRad}(${ Math.ceil(percentage*1000)/10 }%)`)
-            items.bar.setVisible(true);
+            items.radText.setText( `Rad: ${tileData.rad}/${maxRad}(${ Math.ceil(bardata.percentage*1000)/10 }%)`)
+            
         
         }
 
@@ -711,7 +704,8 @@ export default class UIScene extends Phaser.Scene {
             const nonHouse = men - house;
             items.popBar.clear();
 
-            const bardata = renderingPercentBar(this, {amount:men, maxAmount:house, startX:items.startX+10, startY:items.startY+125, width:280, height:10});
+            const bardata = renderingPercentBar(this, 
+                {amount:men, maxAmount:house, startX:items.startX+10, startY:items.startY+125, width:280, height:10});
 
             items.popBar = bardata.bar;
             this.tileInfoContainer.add(items.popBar);

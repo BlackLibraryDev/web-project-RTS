@@ -553,22 +553,7 @@ export function pushItems(array, incoming) {
 }
 
 
-export function addMenpower(num=1, array = null){
-    const names = ['Kim' ,'John', 'Johan', 'Betty', 'Rose', 'Henderson', 'Park', 'Lee', 'Abdule', 'Franc'];
-    const a = array ?? [];
-    for(let i = 0 ;i < num; i++){
-        a.push( { tag: names[Phaser.Math.Between(0,names.length-1)] ,
-                 type:Phaser.Math.Between(1,2), 
-                 hunger: Phaser.Math.Between(2,4), 
-                 thirst:4,
-                 happy:0,
-                 age:Phaser.Math.Between(18,36),
-                 work:'',
-                 house:''
-            } );
-    }
-    return a;
-}
+
 /**
  * 범용 TSV 텍스트 파서 함수
  * @param {string} tsvText - load.text로 불러온 TSV 원본 문자열
@@ -691,4 +676,22 @@ export function getItem(tag, num , option={}){
         }
     }
     return item;
+}
+
+
+export function addMenpower(num=1, array = null){
+    const names = ['Kim' ,'John', 'Johan', 'Betty', 'Rose', 'Henderson', 'Park', 'Lee', 'Abdule', 'Franc'];
+    const a = array ?? [];
+    for(let i = 0 ;i < num; i++){
+        a.push( { tag: names[Phaser.Math.Between(0,names.length-1)] ,
+                 type:Phaser.Math.Between(1,2), 
+                 hunger: Phaser.Math.Between(2,4), 
+                 thirst:4,
+                 happy:3,
+                 age:Phaser.Math.Between(18,36),
+                 work:'',
+                 house:''
+            } );
+    }
+    return a;
 }

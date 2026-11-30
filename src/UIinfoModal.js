@@ -425,6 +425,27 @@ function renderSubModal_house(scene, container, data, isReadOnly=false){
     const items = container.items;
     items.infoText.y = items.startY+100;
     items.resourceText.setVisible(true);
+    const fontStyle ={
+        fontFamily:'Arial',
+        fontSize: '18px',
+        fill: '#ffffff',
+        padding:{ x: 2, y: 2 }
+    } 
+    let slots = [];
+    const personSlots = (x,y, person={}) =>{
+        const ct = scene.add.container(x,y );
+        const nameTxt = scene.add.text(0,0, `${person.tag} ${person.age? '('+person.age+')': ''}` , fontStyle).setOrigin(0);
+
+        const happyTxt = scene.add.text(120,0, person.happy, fontStyle).setOrigin(0);
+
+        const hungerTxt = scene.add.text(160,0, person.hunger, fontStyle).setOrigin(0);
+
+        const thirstTxt = scene.add.text(200,0, person.thirst, fontStyle).setOrigin(0);
+
+        ct.add([nameTxt,happyTxt, hungerTxt, thirstTxt]);
+        container.add(ct);
+        slots.push(ct);
+    }   
 
     const calculate = ()=>{
         if(data.state =='building'){
@@ -434,12 +455,19 @@ function renderSubModal_house(scene, container, data, isReadOnly=false){
             items.resourceText.setText( `house upkeep: +${data.amount}`);
 
             items.infoText.setText(`${LanguageData.getText('houseMember')}: ${data.pop.length}\n`);
+
+            for(let n =0; n < slots.length; n++){
+                slots[n].destroy();
+            }
+            slots = [];
+            
+            personSlots(-285, -83, {tag:'Name', happy:'♥️', hunger:'🥩', thirst:'💧' });
             for(let n =0 ;n< data.pop.length; n++){
                 if(isReadOnly){
-                    items.infoText.text +=`??? \n`
+                      personSlots(-280, -60+ n*20, {tag:'???', happy:'', hunger:'', thirst:'' } );
                 }else{
                     const person = data.pop[n];
-                    items.infoText.text += `* ${person.tag}(${person.age}) | [${person.hunger},${person.thirst},${person.happy}]\n`
+                    personSlots(-280, -60+ n*20, person);
                 }
             }
         }
@@ -484,17 +512,17 @@ export function renderingPercentBar( scene, data ){
     const height = data.height ?? 10;
 
     const color = data.color ?? 0x00ff00; 
+    const halfColor = data.halfColor ?? 0x00ff00;
     const overColor = data.overColor ?? 0xff0022;
     
 
     const percentage = data.amount / data.maxAmount ; // 비율 계산 (0 ~ 1)       
-
     const bar = scene.add.graphics();
     bar.fillStyle( percentage>1? 0xff6644: 0x333333, 1); // 어두운 회색 배경
     bar.fillRect(startX, startY, width, height);
     // [잔여량 게이지 상자] 게이지가 차오르는 색상 (예: 녹색 0x00ff00)
     if (percentage > 0) {
-        bar.fillStyle( percentage>1?  overColor : color, 1); 
+        bar.fillStyle( percentage>1?  overColor : ( percentage >= 0.5 ? halfColor : color), 1); 
         bar.fillRect(startX, startY, width * (percentage>1? Phaser.Math.Clamp( percentage-1,0,1) : percentage ), height);
     }
     return {bar:bar, amount:data.amount, maxAmount:data.maxAmount, percentage:percentage};
