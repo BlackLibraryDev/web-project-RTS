@@ -5,6 +5,7 @@ import { GameData, resData } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
 import { renderingPercentBar, renderSubModal } from './UIinfoModal.js';
+import { makeDeciitonModal, makeTileDecisionModal } from './UIdecitionModal.js';
 
 export const zoomRato = {ratio:0.001, min:0.5, max:2.5};
 
@@ -27,7 +28,9 @@ export default class UIScene extends Phaser.Scene {
         this.make_resourceBar();
         this.make_tileInfo();
         this.make_subTileInfo();
-        this.make_tileDecisionInfo(LanguageData.getText('txt_welcome'), LanguageData.getText( 'txt_welcomeInfo'));
+
+        makeDeciitonModal( this, '',
+            {titleMessage:LanguageData.getText('txt_welcome'), infoMessage: LanguageData.getText( 'txt_welcomeInfo') })
 
         this.subTileInfoContainerArray= [];
         //ConfirmModal( this, 0,0, LanguageData.getText( 'txt_welcomeInfo'))
@@ -98,91 +101,9 @@ export default class UIScene extends Phaser.Scene {
             });
         }
     }
-
+    
     make_tileDecisionInfo(titleMessage, infoMessage, onConfirm =null , onConfirm2=null){
-        const width = 400;
-        const height = 280;
-        const startX = -width/2;
-        const startY = -100;
-
-        if(this.decisionContainer!=null) {
-          this.decisionContainer.destroy();
-          this.decisionContainer = null;  
-        };
-
-        this.decisionContainer = this.add.container(this.scale.width/2, this.scale.height/2).setDepth(10);
-        const TitlefontStyle ={
-            fontFamily:'Arial',
-            fontSize: '28px',
-            fill: '#ffffff',
-            align: 'center',
-            padding:{ x: 2, y: 2 }
-        } 
-         const fontStyle ={
-            fontFamily:'Arial',
-            fontSize: '20px',
-            fill: '#ffffff',
-            align: 'center',
-            padding:{ x: 2, y: 2 },
-            wordWrap: {
-                width: width-20, // 줄바꿈이 일어날 최대 가로 너비 (픽셀)
-                useAdvancedWrap: true // 한글/영문 단어 단위 줄바꿈 세부 설정 (선택 사항)
-            }
-        } 
-        const closeModal = ()=>{
-          this.decisionContainer.destroy();
-          this.decisionContainer = null;  
-        };
-
-        
-        const menuBg = this.add.rectangle(-width/2,-height/2 +50, width , height ,0x000000,0.7).setStrokeStyle(2,0xffffff)
-        .setInteractive().setOrigin(0); // 뒤쪽 인게임 클릭 차단;
-        // 어두운 반투명 배경 레이어 (화면 전체 덮기)
-        const overlay = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x000000, 0)
-        .setInteractive({ useHandCursor: true });
-        overlay.on('pointerdown', () => {
-            closeModal();
-        }); 
-
-        const titleTxt = this.add.text(0,startY+30, titleMessage ,TitlefontStyle).setOrigin(0.5,0);
-
-        const subTxt = this.add.text(0, startY+80, infoMessage, fontStyle).setOrigin(0.5,0);
-        
-        const Btconfirm = this.makeButton(0, startY+height-30, 200, 40, LanguageData.getText('confirm'), {color:0x2cb9ff});
-        const Bt_A = this.makeButton(-90, startY+height-30, 160, 40, LanguageData.getText('confirm'), {color:0x2cb9ff});
-        const Bt_B = this.makeButton(+90, startY+height-30, 160, 40, LanguageData.getText('cancel'));
-
-        this.decisionContainer.items={
-            titleText:titleTxt,
-            subText:subTxt,
-            btConfirm:Btconfirm,
-            btA:Bt_A,
-            btB:Bt_B
-        }
-        
-         
-        Btconfirm.on('pointerdown', ()=>{
-            if(onConfirm) onConfirm();
-            closeModal();
-        });
-        Bt_A.on('pointerdown', ()=>{
-            if(onConfirm) onConfirm();
-            closeModal();
-        });
-        Bt_B.on('pointerdown', ()=>{
-            if(onConfirm2) onConfirm2();
-            closeModal();
-        });
-        if(onConfirm2 !=null){
-            Btconfirm.setVisible(false);
-        }else{
-            Bt_A.setVisible(false);
-            Bt_B.setVisible(false);
-        }
-
-        
-        this.decisionContainer.add( [overlay,  menuBg , titleTxt, subTxt,  Bt_A, Bt_B, Btconfirm]);
-        return this.decisionContainer;
+        makeTileDecisionModal(this, titleMessage, infoMessage,onConfirm, onConfirm2);
     }
 
     make_subTileInfo(){
@@ -497,11 +418,11 @@ export default class UIScene extends Phaser.Scene {
 
             const metaMap = this.scene.get('metaMap');
             let obj = { tag:'addFacility', type:'', add:'facility'};
-            let color = 0x43c563;
+            let color = 0x2cb9ff;
             if(tileData.team<1){
                 
                 obj = { tag:'captureTheSector', type:'', conquest:true};
-                color = 0x43c563;
+                color = 0x2cb9ff;
                 //지역 점령
                  this.captureButton.setVisible(true);
                  this.captureButton.nameText.setText(LanguageData.getText('txt_capture'));
@@ -532,13 +453,6 @@ export default class UIScene extends Phaser.Scene {
                         resData.mergeRes( GameData.saveData.storageID, tileData.storageID, true);
                         tileData.storageID = GameData.saveData.storageID;
 
-
-                        //자원통합?
-                        /*
-                        tileData.res = metaMap.playerTile.res;
-                        tileData.res.foods = metaMap.playerTile.res.foods;
-                         tileData.res.miscs = metaMap.playerTile.res.miscs;
-                        */
                         GameData.saveData.fuel -= path.length;
                         metaMap.renderHexTile(tileData.r, tileData.q);
                         metaMap.hexTileFogVisible( tileData.r, tileData.q);
@@ -547,11 +461,11 @@ export default class UIScene extends Phaser.Scene {
                         this.forceUpdateTileInfo();
                         this.renderResourceBar();
                     }
-                    const decition = this.make_tileDecisionInfo(LanguageData.getText('txt_capture'),
-                        `${LanguageData.getText('txt_captureinfo')}\n\n Fuel: -${path.length}`,
-                        confirm1, confirm2);
-                    
 
+                    makeDeciitonModal( this, 'capture',{
+                        titleMessage:LanguageData.getText('txt_capture'), 
+                        infoMessage: `${LanguageData.getText('txt_captureinfo')}\n\n Fuel: -${path.length}` 
+                    }, confirm1, confirm2)
 
                 })
             }
@@ -840,7 +754,7 @@ export default class UIScene extends Phaser.Scene {
         const padding = 180;
         const manPower = this.makeResourceButton(startX,startY,160,50, '👤',` 0/0/10`);
         manPower.on('pointerdown', ()=>{
-
+            
             const res= resData.getRes(GameData.saveData.storageID);
             const count = {house:0, labor:0 }
            // console.log(res[1])
@@ -848,6 +762,7 @@ export default class UIScene extends Phaser.Scene {
                console.table(res.pop)
             }
             console.warn(`labor:${res.labor}/${res.maxLabor}, house: ${res.house}`)
+            
             
         })
         

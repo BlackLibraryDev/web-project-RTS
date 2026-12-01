@@ -431,16 +431,17 @@ function renderSubModal_house(scene, container, data, isReadOnly=false){
         fill: '#ffffff',
         padding:{ x: 2, y: 2 }
     } 
+
     let slots = [];
     const personSlots = (x,y, person={}) =>{
         const ct = scene.add.container(x,y );
         const nameTxt = scene.add.text(0,0, `${person.tag} ${person.age? '('+person.age+')': ''}` , fontStyle).setOrigin(0);
 
-        const happyTxt = scene.add.text(120,0, person.happy, fontStyle).setOrigin(0);
+        const happyTxt = scene.add.text(150,0, person.happy, fontStyle).setOrigin(0);
 
-        const hungerTxt = scene.add.text(160,0, person.hunger, fontStyle).setOrigin(0);
+        const hungerTxt = scene.add.text(200,0, person.hunger, fontStyle).setOrigin(0);
 
-        const thirstTxt = scene.add.text(200,0, person.thirst, fontStyle).setOrigin(0);
+        const thirstTxt = scene.add.text(250,0, person.thirst, fontStyle).setOrigin(0);
 
         ct.add([nameTxt,happyTxt, hungerTxt, thirstTxt]);
         container.add(ct);
@@ -461,7 +462,7 @@ function renderSubModal_house(scene, container, data, isReadOnly=false){
             }
             slots = [];
             
-            personSlots(-285, -83, {tag:'Name', happy:'♥️', hunger:'🥩', thirst:'💧' });
+            personSlots(-287, -83, {tag:'Name', happy:'♥️', hunger:'🥩', thirst:'💧' });
             for(let n =0 ;n< data.pop.length; n++){
                 if(isReadOnly){
                       personSlots(-280, -60+ n*20, {tag:'???', happy:'', hunger:'', thirst:'' } );
