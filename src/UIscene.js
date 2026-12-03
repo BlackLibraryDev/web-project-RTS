@@ -1,6 +1,6 @@
 // src/UIscene.js
 import { GameEvents } from './events.js';
-import { LanguageData } from './translate.js';
+import { LanguageData } from './core/translate.js';
 import { GameData, resData } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
@@ -462,9 +462,12 @@ export default class UIScene extends Phaser.Scene {
                         this.renderResourceBar();
                     }
 
+                    let message =  `${LanguageData.getText('txt_captureinfo')}\n\n Fuel: -${path.length}` ;
+
                     makeDeciitonModal( this, 'capture',{
                         titleMessage:LanguageData.getText('txt_capture'), 
-                        infoMessage: `${LanguageData.getText('txt_captureinfo')}\n\n Fuel: -${path.length}` 
+                        infoMessage: message,
+                        pathLength : path.length,
                     }, confirm1, confirm2)
 
                 })
@@ -612,9 +615,9 @@ export default class UIScene extends Phaser.Scene {
             items.titleText.setText( 
                 `${LanguageData.getText( tileData.tag)} (${tileData.q},${tileData.r}) ` ); //${tileData.team>0? 'team '+tileData.team :''}
             
-
-            const house = tileData.house;
-            const men = tileData.pop.length;
+            const res = resData.getRes( GameData.saveData.storageID);
+            const house = res.house;
+            const men = res.pop.length;
             const nonHouse = men - house;
             items.popBar.clear();
 

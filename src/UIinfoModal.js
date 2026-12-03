@@ -1,6 +1,6 @@
 import {  GameData } from "./core/data.js";
 import { createFacilityData } from './core/facilities.js';
-import { LanguageData } from "./translate.js";
+import { LanguageData } from "./core/translate.js";
 
 export function renderSubModal(scene, data, isReadOnly =false){
     

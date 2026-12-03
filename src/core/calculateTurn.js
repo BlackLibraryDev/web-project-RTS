@@ -64,18 +64,19 @@ export function calculateResourceData(scene, isTurnEnd=false){
             res.pop = [... res.pop , ...mapdata.pop];
 
             mapdata.house = 0;
+            const worker = res.pop;
             for(let i = 0; i < facility.length ; i++){
                 const facil = facility[i];
                 
                 facil.radDebuf = (10-mapdata.rad)/10;
 
-                if(facil.type=='house'){
+                if(facil.type=='house' && facil.state =='active'){
                     //집 계산
                     //if(facil.amount==0)
-                   // facil.pop = [];
-                    if(mapdata.pop.length>0){
-                        for(const person of mapdata.pop){
-                            if(facil.pop.length < facil.maxAmount && person.house ==''){
+                    //facil.pop = [];
+                    if(res.pop.length>0){
+                        for(const person of res.pop){
+                            if(facil.pop.length < facil.maxAmount  && person.house ==''){
                                 person.house = facil.id;
                                 facil.pop.push( person )
                             }
@@ -102,7 +103,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
                     facil.labor = 0;
                 }
             }
-            mapdata.pop.forEach(w => {
+            worker.forEach(w => {
                 // 이 타일의 시설에서 일하던 일꾼이라면 상태 초기화 (필요시 조건 추가)
                 w.work = ''; 
             });
@@ -119,7 +120,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
                     // 가동 가능하고 아직 정원(facil.maxLabor)이 차지 않은 시설만 대상
                     if (facil.isWorkable && facil.labor < facil.maxLabor) {
                         // 유휴 일꾼(work === '') 1명 찾기
-                        const idleWorker = mapdata.pop.find(w => w.work === '');
+                        const idleWorker = worker.find(w => w.work === '');
                         
                         if (idleWorker) {
                             idleWorker.work = facil.tag;
@@ -261,7 +262,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
                     const facil = facility[i];
                     
                     if(facil.type=='house'){
-                        const array = [... facil.pop].sort((a, b) => a.hunger - b.hunger); //배고픔 순으로 정렬
+                        const array = [... mapdata.pop].sort((a, b) => a.hunger - b.hunger); //배고픔 순으로 정렬
                         for(let n =0 ; n< array.length ; n++){
                             const person = array[n];
 
@@ -287,18 +288,11 @@ export function calculateResourceData(scene, isTurnEnd=false){
                                         if(person.hunger>0) person.hunger--;
                                     
                                     }
-
+ 
                                 }
                                 
                             }
-
-                        
-
-                            if(person.hunger<=0 && person.happy <=0){
-                                if(team==1)  console.warn(`${person.tag}(${person.age})가 굶주림으로 사망했습니다/탈주했습니다` );
-                                facil.pop.splice(n,1);
-                                n--;
-                            }
+                            
                         }
                         //낮은 확률로 인구추가
                         /*
@@ -310,6 +304,14 @@ export function calculateResourceData(scene, isTurnEnd=false){
                             }
                         }*/
                         facil.amount = facil.pop.length;
+                    }
+                }
+                for(let n =0 ; n< mapdata.pop.length ; n++){
+                    const person = mapdata.pop[n];
+                    if(person.hunger<=0 && person.happy <=0){
+                        if(team==1)  console.warn(`${person.tag}(${person.age})가 굶주림으로 사망했습니다/탈주했습니다` );
+                        mapdata.pop.splice(n,1);
+                        n--;
                     }
                 }
                 //아이템 신선도 감소

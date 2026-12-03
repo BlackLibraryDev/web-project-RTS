@@ -196,8 +196,8 @@ export const resData = {
             if (!target) continue;
 
             // foods, miscs 같은 배열 속성을 실수로 덮어쓰는 것 방지
-            if (Array.isArray(target[tag])) continue;
-
+            //if (Array.isArray(target[tag])) continue;
+            
             target[tag] = value;
         }
     },

@@ -1,5 +1,5 @@
 import { GameData, resData } from "./core/data.js";
-import { LanguageData } from "./translate.js";
+import { LanguageData } from "./core/translate.js";
 
 export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null , onConfirm2=null){
 
@@ -105,9 +105,9 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
 }
 function makeCaptureModal(scene, container, options ){
     const res = resData.getRes(GameData.saveData.storageID);
-    console.log(res)
+    //console.log(res)
     //데이터 가공
-    
+
 }
 
 
