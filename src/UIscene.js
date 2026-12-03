@@ -615,9 +615,9 @@ export default class UIScene extends Phaser.Scene {
             items.titleText.setText( 
                 `${LanguageData.getText( tileData.tag)} (${tileData.q},${tileData.r}) ` ); //${tileData.team>0? 'team '+tileData.team :''}
             
-            const res = resData.getRes( GameData.saveData.storageID);
-            const house = res.house;
-            const men = res.pop.length;
+            //const res = resData.getRes( GameData.saveData.storageID)
+            const house = tileData.house;
+            const men = tileData.pop.length;
             const nonHouse = men - house;
             items.popBar.clear();
 
@@ -661,7 +661,7 @@ export default class UIScene extends Phaser.Scene {
         //ctn.manPowerText.setText( `${manpower.adult}/${manpower.house}`);
 
         const data = resData.getRes( GameData.saveData.storageID);
-        const count = {fresh:0, perm:0, house:0, labor:0, misc:0}
+        const count = {fresh:0, perm:0, house:0, labor:0, misc:0, weapon:0, ammo:0}
         // console.log(res[1])
    
         for(let i = 0 ; i<data.foods.length ;i++){
@@ -673,13 +673,17 @@ export default class UIScene extends Phaser.Scene {
             const item= data.miscs[i];
             count.misc +=item.num;
         }
+        for(let i = 0 ; i<data.weapons.length ;i++){
+            const item= data.weapons[i];
+            count[item.type]+=item.num;
+        }
         
  
         data.food = count.fresh+count.perm;
         data.misc = count.misc;
 
         ctn.manPowerText.setText(`${data.labor}/${data.maxLabor} 🏠${data.house}`);
-        ctn.ammoText.setText(`${data.ammo}`);
+        ctn.ammoText.setText(`${count.weapon}/${count.ammo}`);
         ctn.foodText.setText(`${count.fresh}/${count.perm}`);
         ctn.miscText.setText(`${data.misc}`);
         ctn.fuelText.setText(`${data.fuel}`);
@@ -771,7 +775,20 @@ export default class UIScene extends Phaser.Scene {
         
 
         const ammo = this.makeResourceButton(startX+padding*1, startY,160,50,'🔫', `0/1000`);
+        ammo.on('pointerdown', ()=>{
 
+            const res= resData.getRes(GameData.saveData.storageID);
+            const count = {weapon:0, ammo:0}
+           // console.log(res[1])
+            if(res!=null){
+                for(let i = 0 ; i<res.weapons.length ;i++){
+                    const item = res.weapons[i];
+                    count[item.type] += item.num;
+                }
+                console.table(res.weapons)
+            }
+           console.warn(`Total weapons: \nWeapon: ${count.weapon}/ AMmo: ${count.ammo}`);
+        })
          
         const food = this.makeResourceButton(startX+padding*2,startY,160,50, '🥔',`0/1000`); 
         food.on('pointerdown', ()=>{

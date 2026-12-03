@@ -59,12 +59,14 @@ export function calculateResourceData(scene, isTurnEnd=false){
             const team = mapdata.team;
 
             const res = resData.getRes(mapdata.storageID);
+            res.pop = [... res.pop , ...mapdata.pop];
             res.labor += mapdata.pop.length;
             res.maxLabor += mapdata.pop.length;
-            res.pop = [... res.pop , ...mapdata.pop];
+            
 
             mapdata.house = 0;
-            const worker = res.pop;
+
+            const workers = mapdata.pop;
             for(let i = 0; i < facility.length ; i++){
                 const facil = facility[i];
                 
@@ -73,16 +75,15 @@ export function calculateResourceData(scene, isTurnEnd=false){
                 if(facil.type=='house' && facil.state =='active'){
                     //집 계산
                     //if(facil.amount==0)
-                    //facil.pop = [];
-                    if(res.pop.length>0){
-                        for(const person of res.pop){
-                            if(facil.pop.length < facil.maxAmount  && person.house ==''){
+                    facil.pop = [];
+                    if(mapdata.pop.length>0){
+                        for(const person of mapdata.pop){
+                            if(facil.pop.length < facil.maxAmount ){
                                 person.house = facil.id;
                                 facil.pop.push( person )
                             }
                             
                         }
-
                     }
                     
                     
@@ -103,9 +104,14 @@ export function calculateResourceData(scene, isTurnEnd=false){
                     facil.labor = 0;
                 }
             }
-            worker.forEach(w => {
+            workers.forEach(w => {
                 // 이 타일의 시설에서 일하던 일꾼이라면 상태 초기화 (필요시 조건 추가)
-                w.work = ''; 
+                if(w.house !=''){
+                    w.work = ''; 
+                }else{
+                    w.work = 'no house'
+                }
+                
             });
 
             // 2. 모든 일터에 1명씩 돌아가며(라운드 로빈) 남은 일꾼이 없을 때까지 배정
@@ -120,7 +126,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
                     // 가동 가능하고 아직 정원(facil.maxLabor)이 차지 않은 시설만 대상
                     if (facil.isWorkable && facil.labor < facil.maxLabor) {
                         // 유휴 일꾼(work === '') 1명 찾기
-                        const idleWorker = worker.find(w => w.work === '');
+                        const idleWorker = mapdata.pop.find(w => w.work === '');
                         
                         if (idleWorker) {
                             idleWorker.work = facil.tag;
@@ -153,34 +159,6 @@ export function calculateResourceData(scene, isTurnEnd=false){
 
                 for(let i = 0; i < facility.length ; i++){
                     const facil = facility[i];
-                    /*
-                    const pushItem = (facil)=>{
-                       
-                        for(let f = 0 ; f < facil.output.length ; f++){
-                             const d = facil.output[f];
-                            if(Math.random() <= d.percentage){
-                                const radDebuf = d.min==d.max? 1 :  ( facil.radDebuf ?? 1);
-                                let num0 = Phaser.Math.Between(d.min, d.max );
-                                facil.amount -= num0;
-                                if(facil.amount<0){
-                                    num0+= facil.amount;
-                                    facil.amount = 0;
-                                }
-
-                                const num = Math.ceil(num0*radDebuf);
-                                const item = getItem(d.tag, num);
-                            // pushItems(res[team][item.type], item  );
-                                if(team ==1) pushItems(delta[item.type], item );
-                                //각 타일에 아이템 넣기...
-                               // pushItems( tileRes[item.type], item );
-
-                                resData.addItems( mapdata.storageID, item );
-                                //delta에 넣기
-
-                            }
-                        }
-                    }*/
-
                     processFacilityTurn(facil, mapdata.storageID );
 
                     //console.log(outputs)

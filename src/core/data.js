@@ -197,7 +197,7 @@ export const resData = {
 
             // foods, miscs 같은 배열 속성을 실수로 덮어쓰는 것 방지
             //if (Array.isArray(target[tag])) continue;
-            
+
             target[tag] = value;
         }
     },
@@ -246,6 +246,13 @@ export const resData = {
             pushItems(target.miscs, item);
         }
     },
+    // 4. 무기/탄약 추가
+    addWeapons(storageID, item) {
+        const target = this.getRes(storageID);
+        if (target) {
+            pushItems(target.weapons, item);
+        }
+    },
     addItems(storageID, item){
         if(item.type=='foods'){
             this.addFoods( storageID, item); 
@@ -253,6 +260,10 @@ export const resData = {
         } 
         if(item.type=='miscs') {
             this.addMiscs(storageID, item);
+            return;
+        }
+        if(item.type=='weapon' || item.type=='ammo') {
+            this.addWeapons(storageID, item);
             return;
         }
         const target = this.getRes(storageID)[type];

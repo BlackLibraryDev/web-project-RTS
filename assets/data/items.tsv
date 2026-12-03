@@ -16,4 +16,9 @@ venison	🫎	foods	meat	2
 mouse	🐀	foods	meat	2
 rat	🐀	foods	meat	2
 fish	🐟	foods	fish	2
-jerky	🥓	foods	meat	50
+jerky	🥓	foods	food	50
+akm		weapon	rifle	
+scar		weapon	rifle	
+m1911		weapon	handgun	
+ammo762		ammo	ammo	
+ammo556		ammo	ammo	

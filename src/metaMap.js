@@ -67,7 +67,7 @@ export default class metaMap extends Phaser.Scene {
         GameData.saveData.storageID = this.playerTile.storageID;
         if(Object.keys( this.playerTile.facility).find((key) => this.playerTile.facility[key].type === 'house')){
             //console.log('집이 있음')
-            this.playerTile.pop = addMenpower(5);
+            this.playerTile.pop = addMenpower(6);
             this.playerTile.facility.push( createFacilityData( 'mouseFarm') );
         }else{
             this.playerTile.pop = addMenpower(5);
@@ -78,8 +78,10 @@ export default class metaMap extends Phaser.Scene {
         for(let i = 0; i<this.playerTile.garrison.length ; i++){
             this.playerTile.garrison[i].team = 1;
         }
-        resData.addFoods( GameData.saveData.storageID, [getItem('mouse',10), getItem('wheat',500)]);
-        resData.addMiscs( GameData.saveData.storageID, [getItem('misc',100), getItem('scrapIron',50), getItem('wood',50)]);
+        const playerID = GameData.saveData.storageID;
+        resData.addFoods( playerID, [getItem('mouse',10), getItem('wheat',500)]);
+        resData.addMiscs( playerID, [getItem('misc',100), getItem('scrapIron',50), getItem('wood',50) ]);
+        resData.addWeapons( playerID, [getItem('akm',4), getItem('scar',4), getItem('ammo762',120) ] );
         this.centerCameraOnTile(this.startingPoint.r, this.startingPoint.q);
         //uiScene.setTileInfo(this.mapDatas[this.startingPoint.r][this.startingPoint.q])
         
