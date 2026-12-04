@@ -651,7 +651,7 @@ export function createTileData(key , r, q ){
         if(Math.random()< 0.23)  facilityList.push( createFacilityData('carScrap'));
         if(Math.random()< 0.4)  facilityList.push( createFacilityData('redwood' ,{ maxAmount:100} ) );
         
-        
+        addMenpower( Phaser.Math.Between(0,4), data.pop)
     }
 
     if(key=='redwood' || key=='mountain'){

@@ -5,9 +5,9 @@ junkMine	resource	miscs	2	TRUE	0	FALSE	TRUE	misc:5-10,can_tuna:1-1-0.1	0	10		500
 well	storage	miscs	1	TRUE	0	TRUE	TRUE	water:1-2,	0	1		1000	1000			
 carScrap	resource	miscs	1	TRUE	0	FALSE	TRUE	scrapIron:3-6,gasCan:1-2-0.2	0	10		400	400			
 gasStation	storage	gas	2	FALSE	0	FALSE	FALSE					500	500			
-apartment	house		3	FALSE	0	FALSE	FALSE				3	2	20			
+apartment	house		3	FALSE	0	FALSE	FALSE				3	2	10			
 boardingHouse	house		2	TRUE	6	TRUE	FALSE		0	4	3	2	8	misc:120,wood:50;		
-baseCamp	house		1	TRUE	4	TRUE	FALSE		0	4	3	4	4	misc:80,		
+baseCamp	house		1	TRUE	0	TRUE	FALSE		0	4	3	4	4	misc:80,		
 mouseFarm	farm	foods	1	TRUE	4	TRUE	TRUE		0	2	4	0	100	misc:50,food:10,	food:10;	
 fishBay	farm	foods	1	TRUE	4	TRUE	TRUE		0	2	2	0	100	misc:80,food:10,	food:10;	
 yard	farm	foods	3	TRUE	6	TRUE	TRUE		0	3	2	0	500			

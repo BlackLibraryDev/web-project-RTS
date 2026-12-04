@@ -40,16 +40,13 @@ export function calculateResourceData(scene, isTurnEnd=false){
     delta.foods=[];
     delta.miscs=[];
 
-    //사실 resData의 모든 값을 초기화해야함... 
-    playerRes.house =0;
-    playerRes.labor =0;
-    playerRes.pop = [];
-
     
     resData.setResValue('house',0);
     resData.setResValue('labor',0);
     resData.setResValue('maxLabor',0);
     resData.setResValue('pop', []);
+
+    
 
     for(let r = 0; r < scene.mapDatas.length; r++) {
         for(let q = 0; q < scene.mapDatas[r].length; q++) {
@@ -75,10 +72,10 @@ export function calculateResourceData(scene, isTurnEnd=false){
                 if(facil.type=='house' && facil.state =='active'){
                     //집 계산
                     //if(facil.amount==0)
-                    facil.pop = [];
+                    //facil.pop = [];
                     if(mapdata.pop.length>0){
                         for(const person of mapdata.pop){
-                            if(facil.pop.length < facil.maxAmount ){
+                            if(facil.pop.length < facil.maxAmount && person.house == '' ){
                                 person.house = facil.id;
                                 facil.pop.push( person )
                             }

@@ -1,6 +1,6 @@
 // src/UIscene.js
 import { GameEvents } from './events.js';
-import { LanguageData } from './core/translate.js';
+import { LanguageData } from './translate.js';
 import { GameData, resData } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
@@ -462,12 +462,13 @@ export default class UIScene extends Phaser.Scene {
                         this.renderResourceBar();
                     }
 
-                    let message =  `${LanguageData.getText('txt_captureinfo')}\n\n Fuel: -${path.length}` ;
+                    let message =  `${LanguageData.getText('txt_captureinfo')}\n` ;
 
                     makeDeciitonModal( this, 'capture',{
                         titleMessage:LanguageData.getText('txt_capture'), 
                         infoMessage: message,
                         pathLength : path.length,
+                        pop : tileData.pop,
                     }, confirm1, confirm2)
 
                 })
@@ -615,9 +616,9 @@ export default class UIScene extends Phaser.Scene {
             items.titleText.setText( 
                 `${LanguageData.getText( tileData.tag)} (${tileData.q},${tileData.r}) ` ); //${tileData.team>0? 'team '+tileData.team :''}
             
-            //const res = resData.getRes( GameData.saveData.storageID)
-            const house = tileData.house;
-            const men = tileData.pop.length;
+            const res =  tileData; //resData.getRes( tileData.storageID) //
+            const house = res.house;
+            const men = res.pop.length;
             const nonHouse = men - house;
             items.popBar.clear();
 
@@ -762,7 +763,7 @@ export default class UIScene extends Phaser.Scene {
         const manPower = this.makeResourceButton(startX,startY,160,50, '👤',` 0/0/10`);
         manPower.on('pointerdown', ()=>{
             
-            const res= resData.getRes(GameData.saveData.storageID);
+            const res=    resData.getRes(GameData.saveData.storageID);
             const count = {house:0, labor:0 }
            // console.log(res[1])
             if(res!=null){

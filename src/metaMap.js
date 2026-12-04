@@ -1,4 +1,4 @@
-import { LanguageData } from './core/translate.js';
+import { LanguageData } from './translate.js';
 import { GameOptions } from './core/option.js';
 
 import { generateRectangularNoiseMap , generateRectangularNoiseMapDatas} from './mapGenerator.js';

@@ -1,6 +1,6 @@
 import {  GameData } from "./core/data.js";
 import { createFacilityData } from './core/facilities.js';
-import { LanguageData } from "./core/translate.js";
+import { LanguageData } from "./translate.js";
 
 export function renderSubModal(scene, data, isReadOnly =false){
     
@@ -375,7 +375,7 @@ function renderSubModal_add(scene, container, data){
 
         default:
             addList.push(
-                createFacilityData('baseCamp', {amount:0, pop:[],state:'building',isWorkable:true}),
+                createFacilityData('baseCamp', {amount:0, pop:[]}),
                 createFacilityData('mouseFarm',{state:'building'}),
                 createFacilityData('yard',{state:'building'}), 
                 createFacilityData('radCleaner',{state:'building'}),
@@ -461,16 +461,18 @@ function renderSubModal_house(scene, container, data, isReadOnly=false){
                 slots[n].destroy();
             }
             slots = [];
-            
-            personSlots(-287, -83, {tag:'Name', happy:'♥️', hunger:'🥩', thirst:'💧' });
-            for(let n =0 ;n< data.pop.length; n++){
-                if(isReadOnly){
-                      personSlots(-280, -60+ n*20, {tag:'???', happy:'', hunger:'', thirst:'' } );
-                }else{
-                    const person = data.pop[n];
-                    personSlots(-280, -60+ n*20, person);
+            if(data.pop.length>0){
+                personSlots(-287, -83, {tag:'Name', happy:'♥️', hunger:'🥩', thirst:'💧' });
+                for(let n =0 ;n< data.pop.length; n++){
+                    if(isReadOnly){
+                        personSlots(-280, -60+ n*20, {tag:'???', happy:'', hunger:'', thirst:'' } );
+                    }else{
+                        const person = data.pop[n];
+                        personSlots(-280, -60+ n*20, person);
+                    }
                 }
             }
+            
         }
     }
     
