@@ -196,9 +196,13 @@ export const resData = {
             if (!target) continue;
 
             // foods, miscs 같은 배열 속성을 실수로 덮어쓰는 것 방지
-            //if (Array.isArray(target[tag])) continue;
+            if (Array.isArray(target[tag])){
+                target[tag] = [... value];
+            }else{
+                target[tag] = value;
+            }
 
-            target[tag] = value;
+            
         }
     },
     getRes(storageID) {
@@ -214,7 +218,9 @@ export const resData = {
                 misc:0,
                 food:0,
                 fuel:0,
+                houses:[],
                 pop:[],
+                homeless:[],
                 miscs:[],
                 foods:[],
                 weapons:[],
@@ -639,7 +645,7 @@ export function createTileData(key , r, q ){
 
 
     if(key=='vil'){
-        addMenpower(6, data.pop)
+        data.pop = addMenpower( Phaser.Math.Between(2,5))
         if(Math.random()< 0.4)  facilityList.push( createFacilityData( 'apartment'))
         if(Math.random()< 0.4)  facilityList.push( createFacilityData( 'apartment'))
         if(Math.random()< 0.3)  facilityList.push( createFacilityData( 'boardingHouse'));
@@ -648,10 +654,15 @@ export function createTileData(key , r, q ){
         if(Math.random()< 0.9)  facilityList.push( createFacilityData( 'junkMine'));
     }
     if(key=='field'){
+        
+        if(Math.random()< 0.17){
+             facilityList.push( createFacilityData('baseCamp'));
+             data.pop = addMenpower( Phaser.Math.Between(1,4));
+        } 
+
         if(Math.random()< 0.23)  facilityList.push( createFacilityData('carScrap'));
         if(Math.random()< 0.4)  facilityList.push( createFacilityData('redwood' ,{ maxAmount:100} ) );
         
-        addMenpower( Phaser.Math.Between(0,4), data.pop)
     }
 
     if(key=='redwood' || key=='mountain'){

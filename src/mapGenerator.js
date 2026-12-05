@@ -4,7 +4,7 @@ import alea from 'https://cdn.jsdelivr.net/npm/alea@1.0.1/+esm';
 import { TERRAIN_TYPES } from './HexTile.js';
 import { GameOptions } from './core/option.js';
 import { objectCopy } from './core/calculateTurn.js';
-import { createTileData } from './core/data.js';
+import { addMenpower, createTileData, resData } from './core/data.js';
 
 
 export function generateRectangularNoiseMapDatas(width, height, seed = 'default_seed', options={} ) {
@@ -61,7 +61,9 @@ export function generateRectangularNoiseMapDatas(width, height, seed = 'default_
 
             actualTerrain.team = 0;
             actualTerrain.slot = 8;
-            
+
+            //resData.getRes( actualTerrain.storageID).pop = [... actualTerrain.pop];
+            //actualTerrain.pop = null;
             /*
              this.mapDatas[r][q] = { 
                 id: terrainId , 

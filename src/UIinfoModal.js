@@ -1,6 +1,6 @@
 import {  GameData } from "./core/data.js";
 import { createFacilityData } from './core/facilities.js';
-import { LanguageData } from "./translate.js";
+import { LanguageData } from "./core/translate.js";
 
 export function renderSubModal(scene, data, isReadOnly =false){
     
@@ -434,7 +434,7 @@ function renderSubModal_house(scene, container, data, isReadOnly=false){
 
     let slots = [];
     const personSlots = (x,y, person={}) =>{
-        const ct = scene.add.container(x,y );
+        const ct = scene.add.container(items.startX+300+x, items.startY +210+y );
         const nameTxt = scene.add.text(0,0, `${person.tag} ${person.age? '('+person.age+')': ''}` , fontStyle).setOrigin(0);
 
         const happyTxt = scene.add.text(150,0, person.happy, fontStyle).setOrigin(0);
@@ -497,7 +497,7 @@ function renderSubModalBar(scene, container, data){
         }
 
         items.bar.clear();
-        const barData = renderPercentageBar(scene, data, -290, items.startY+70, 280, 10);
+        const barData = renderPercentageBar(scene, data, items.startX+10, items.startY+70, 280, 10);
         items.bar = barData.bar;
         container.add(items.bar);
         items.resourceText.setText( `${tag}: ${barData.amount}/${barData.maxAmount}(${ Math.ceil(barData.percentage*1000)/10 }%)`)

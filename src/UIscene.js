@@ -1,7 +1,7 @@
 // src/UIscene.js
 import { GameEvents } from './events.js';
-import { LanguageData } from './translate.js';
-import { GameData, resData } from './core/data.js';
+import { LanguageData } from './core/translate.js';
+import { GameData, resData, storageData } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
 import { renderingPercentBar, renderSubModal } from './UIinfoModal.js';
@@ -257,7 +257,7 @@ export default class UIScene extends Phaser.Scene {
         const infoTxt =this.add.text(startX+20, this.scale.height/2-40, `storageID: `, fontStyle).setOrigin(0).setFontSize(18);
 
         const facilityContainer = this.add.container(startX, startY+140);
-        const facilityBg = this.add.rectangle(10, 10, 280,480, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
+        const facilityBg = this.add.rectangle(10, 10, 280, this.scale.height-230, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
         const facilityTxt = this.add.text(20, 15, LanguageData.getText('facility') ,fontStyle).setOrigin(0);
 
         const facilitySlot = this.add.text(280,15, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right');
@@ -468,7 +468,7 @@ export default class UIScene extends Phaser.Scene {
                         titleMessage:LanguageData.getText('txt_capture'), 
                         infoMessage: message,
                         pathLength : path.length,
-                        pop : tileData.pop,
+                        pop : tileData.pop
                     }, confirm1, confirm2)
 
                 })
@@ -616,7 +616,8 @@ export default class UIScene extends Phaser.Scene {
             items.titleText.setText( 
                 `${LanguageData.getText( tileData.tag)} (${tileData.q},${tileData.r}) ` ); //${tileData.team>0? 'team '+tileData.team :''}
             
-            const res =  tileData; //resData.getRes( tileData.storageID) //
+            const res = tileData; //resData.getRes( tileData.storageID) //
+            //console.log(tileData)
             const house = res.house;
             const men = res.pop.length;
             const nonHouse = men - house;
@@ -745,7 +746,7 @@ export default class UIScene extends Phaser.Scene {
             fill: '#ffffff',
             padding:{ x: 2, y: 2 }
         }
-        const startX = 450;
+        const startX = this.scale.width- 820;
         const startY = 32;
         const menuBg = this.add.rectangle(0,0,this.scale.width,60,0x000000,0.9).setStrokeStyle(2,0xffffff).setOrigin(0)
         .setInteractive(); // 뒤쪽 인게임 클릭 차단;

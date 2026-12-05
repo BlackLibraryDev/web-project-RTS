@@ -1,10 +1,10 @@
-import { LanguageData } from './translate.js';
+import { LanguageData } from './core/translate.js';
 import { GameOptions } from './core/option.js';
 
 import { generateRectangularNoiseMap , generateRectangularNoiseMapDatas} from './mapGenerator.js';
 import { HEX_SIZE , HexTile, TERRAIN_TYPES } from './HexTile.js';
 
-import { getHexLine , axialToPixel } from './hexUtils.js';
+import { getHexLine , axialToPixel, TerritoryBorderRenderer } from './hexUtils.js';
 import { findHexPath } from './pathfinding.js';
 import UIScene from './UIscene.js';
 import { GameEvents } from './events.js';
@@ -82,6 +82,7 @@ export default class metaMap extends Phaser.Scene {
         resData.addFoods( playerID, [getItem('mouse',10), getItem('wheat',500)]);
         resData.addMiscs( playerID, [getItem('misc',100), getItem('scrapIron',50), getItem('wood',50) ]);
         resData.addWeapons( playerID, [getItem('akm',4), getItem('scar',4), getItem('ammo762',120) ] );
+        resData.getRes(playerID).pop = addMenpower( 4);
         this.centerCameraOnTile(this.startingPoint.r, this.startingPoint.q);
         //uiScene.setTileInfo(this.mapDatas[this.startingPoint.r][this.startingPoint.q])
         
@@ -90,6 +91,12 @@ export default class metaMap extends Phaser.Scene {
         this.generateHexMapFromGrid(this.mapDatas);
         this.renderMapFog(this.mapDatas);
         
+        // 2. 테두리 렌더러 생성 (scene에 보관해 두고 재사용)
+        this.borderRenderer = new TerritoryBorderRenderer(this, HEX_SIZE);
+
+        // 3. 초기 플레이어 영토 테두리 그리기
+        this.borderRenderer.renderTerritoryBorder(this.mapDatas);
+
 
         // 3. 카메라 드래그 이동 설정
         this.setupCameraControls();
@@ -105,7 +112,7 @@ export default class metaMap extends Phaser.Scene {
         this.events.on(GameEvents.TILE_CLICKED, (clickedTile) => {
             uiScene.renderTileInfo(this.mapDatas[clickedTile.r][clickedTile.q])
             uiScene.renderResourceBar();
-
+            this.onCaptureTile();
             // 1. 이미 진행 중인 더블클릭 타이머가 있다면 -> '두 번째 클릭' (더블탭 성공!)
             if (this.doubleClickTimer!=null ) {
                 // 타이머를 취소하여 단일 클릭 이벤트가 발생하는 것을 방지
@@ -201,6 +208,19 @@ export default class metaMap extends Phaser.Scene {
             console.log('GameScene 종료: 타일 클릭 이벤트 리스너 해제됨');
         });
     }
+    // 예시 1: 새 타일을 점령했을 때
+    onCaptureTile() {
+        this.borderRenderer.renderTerritoryBorder(this.mapDatas);
+    }
+
+    // 예시 2: 세이브 파일을 불러왔을 때
+    onLoadGame() {
+        // mapDatas 및 GameData.SaveData 복구 후
+        this.borderRenderer.renderTerritoryBorder(this.mapDatas);
+    }
+
+
+
     calculatePath(q,r, airPath=false){
         const path = findHexPath(this.startingPoint.q, this.startingPoint.r, q, r, this.tileMap, airPath);
         

@@ -40,6 +40,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
     delta.foods=[];
     delta.miscs=[];
 
+
     
     resData.setResValue('house',0);
     resData.setResValue('labor',0);
@@ -47,6 +48,25 @@ export function calculateResourceData(scene, isTurnEnd=false){
     resData.setResValue('pop', []);
 
     
+    /*
+    resData.setResValue('houses', []); //집 배열 초기화
+
+     for(let r = 0; r < scene.mapDatas.length; r++) {
+        for(let q = 0; q < scene.mapDatas[r].length; q++) {
+            const mapdata = scene.mapDatas[r][q];
+            const facility = mapdata.facility;
+            const res = resData.getRes(mapdata.storageID);
+            //console.log(res.houses)
+            for(let i = 0; i < facility.length ; i++){
+                const facil = facility[i];
+                if(facil.type=='house' && facil.state =='active'){
+                   res.houses.push( facil );                    
+                }
+            }
+        }
+    }
+    //con
+    */
 
     for(let r = 0; r < scene.mapDatas.length; r++) {
         for(let q = 0; q < scene.mapDatas[r].length; q++) {
@@ -56,14 +76,19 @@ export function calculateResourceData(scene, isTurnEnd=false){
             const team = mapdata.team;
 
             const res = resData.getRes(mapdata.storageID);
-            res.pop = [... res.pop , ...mapdata.pop];
-            res.labor += mapdata.pop.length;
-            res.maxLabor += mapdata.pop.length;
+            //res.pop = [... res.pop , ...mapdata.pop];
+
+
+            if(mapdata.pop){
+                res.labor += mapdata.pop.length;
+                res.maxLabor += mapdata.pop.length;
+            }
             
+        
 
             mapdata.house = 0;
 
-            const workers = mapdata.pop;
+            const workers = mapdata.pop ?? [];
             for(let i = 0; i < facility.length ; i++){
                 const facil = facility[i];
                 
@@ -77,7 +102,8 @@ export function calculateResourceData(scene, isTurnEnd=false){
                         for(const person of mapdata.pop){
                             if(facil.pop.length < facil.maxAmount && person.house == '' ){
                                 person.house = facil.id;
-                                facil.pop.push( person )
+                                facil.pop.push( person );
+                                res.pop.push(person);
                             }
                             
                         }

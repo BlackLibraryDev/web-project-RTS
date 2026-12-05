@@ -1,5 +1,5 @@
 // src/mainMenu.js
-import { LanguageData } from './translate.js';
+import { LanguageData } from './core/translate.js';
 import { GameOptions } from './core/option.js';
 import { GameData } from './core/data.js';
 

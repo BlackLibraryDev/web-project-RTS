@@ -96,7 +96,8 @@ export class HexTile extends Phaser.GameObjects.Container {
         this.bgGraphics.lineStyle(2, 0x111111, 0.8);
         this.bgGraphics.fillPoints(points, true);
         this.bgGraphics.strokePoints(points, true);
-      
+        
+        /*
         if(team>0){
             this.teamGraphics.clear()
             this.teamGraphics.fillStyle((team >1 ? 0xff4f4f :  0x2fb9ff  ) , 0.5)
@@ -104,5 +105,6 @@ export class HexTile extends Phaser.GameObjects.Container {
             this.teamGraphics.fillPoints(points, true);
             this.teamGraphics.strokePoints(points, true);
         }
+            */
     }
 }

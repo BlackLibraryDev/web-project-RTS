@@ -1,5 +1,5 @@
 import { GameData, resData } from "./core/data.js";
-import { LanguageData } from "./translate.js";
+import { LanguageData } from "./core/translate.js";
 
 export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null , onConfirm2=null){
 
@@ -125,7 +125,7 @@ function makeCaptureModal(scene, container, options ){
         container.items.subText.text += `그들은 당신을 환영하지 않을 것입니다.\n`;
     }
     
-    let num = 1;
+    let num = 0;
     const func = (value = 0)=>{
         if(value>0){
             if(num< res.pop.length) num++
@@ -137,16 +137,13 @@ function makeCaptureModal(scene, container, options ){
     const confirm = () =>{
         //돌려 줄 함수
         if(num>0){
-            for(let n = 0; n < num ; n++){
-                const person = res.pop[n];
+            //기존 함수에서 제거해야 하는데 안됨...
+            for( let i = 0 ; i < res.pop.length ; i++){
+                const person = res.pop[i];
                 person.house = '';
                 options.pop.push( person );
-                for( let i = 0 ; i < options.pop.length ; i++){
-                    if(options.pop[i] == person) {
-                        options.pop.splice(i,1);
-                        break
-                    }
-                }
+                res.pop.splice(i,1);
+                i--;
             }
         }
         scene.calculateData();
