@@ -4,8 +4,9 @@ import { LanguageData } from './core/translate.js';
 import { GameData, resData, storageData } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
-import { renderingPercentBar, renderSubModal } from './UIinfoModal.js';
+import { openPopulationModal, openResourceModal, renderingPercentBar, renderSubModal } from './UIinfoModal.js';
 import { makeDeciitonModal, makeTileDecisionModal } from './UIdecitionModal.js';
+import { COLORS, CSS_COLORS } from './core/theme.js';
 
 export const zoomRato = {ratio:0.001, min:0.5, max:2.5};
 
@@ -40,7 +41,7 @@ export default class UIScene extends Phaser.Scene {
         //턴 계산
         this.calculateData();
 
-        this.captureButton = this.makeButton( this.scale.width/2, this.scale.height-140,180,60,'captureTheSector',{color:0x2cb9ff}).setDepth(20);
+        this.captureButton = this.makeButton( this.scale.width/2, this.scale.height-140,180,60,'captureTheSector',{color:COLORS.primaryBlue}).setDepth(20);
         this.captureButton.setVisible(false);
         this.endTurnButton = this.makeButton( this.scale.width/2, this.scale.height-60,200,60,'EndTurn').setDepth(20);
         this.endTurnButton.on('pointerdown', () => {
@@ -78,7 +79,7 @@ export default class UIScene extends Phaser.Scene {
             this.tileInfoContainer = null;
             this.decisionContainer = null
         });
-        //color data.team >1 ? 0xff4f4f :  0x2cb9ff 
+        //color data.team >1 ? COLORS.teamRed :  COLORS.primaryBlue 
     }
     turnRepeat(){
         if (this.repeatTimer) {
@@ -112,7 +113,7 @@ export default class UIScene extends Phaser.Scene {
         const fontStyle ={
             fontFamily:'Arial',
             fontSize: '24px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             padding:{ x: 2, y: 2 },
             wordWrap: {
                 width: 280, // 줄바꿈이 일어날 최대 가로 너비 (픽셀)
@@ -122,13 +123,13 @@ export default class UIScene extends Phaser.Scene {
 
         const startX = 340-this.scale.width/2;
         const startY = 150-this.scale.height/2;
-        const menuBg = this.add.rectangle(startX,startY,300,400,0x000000,0.7).setStrokeStyle(2,0xffffff)
+        const menuBg = this.add.rectangle(startX,startY,300,400,COLORS.modalSurface,0.7).setStrokeStyle(2,COLORS.white)
         .setInteractive().setOrigin(0); // 뒤쪽 인게임 클릭 차단;
         menuBg.on('pointerdown', () => {
             //this.subTileInfoContainer.setVisible(false);
         });
         // 어두운 반투명 배경 레이어 (화면 전체 덮기)
-        const overlay = this.add.rectangle(320, 0, this.scale.width, this.scale.height, 0x000000, 0.1)
+        const overlay = this.add.rectangle(320, 0, this.scale.width, this.scale.height, COLORS.black, 0.1)
         .setInteractive({ useHandCursor: true });
         overlay.on('pointerdown', () => {
             this.subTileInfoContainer.setVisible(false);
@@ -147,7 +148,7 @@ export default class UIScene extends Phaser.Scene {
         const laborTxt = this.add.text(startX+150, startY +110 , `${LanguageData.getText('labor')}: 0`, {
             fontFamily:'Arial',
             fontSize: '24px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             align:'center',
             padding:{ x: 2, y: 2 }
         } ).setOrigin(0.5);
@@ -188,11 +189,11 @@ export default class UIScene extends Phaser.Scene {
         const percentage = amount / maxAmount ?? 0 // 비율 계산 (0 ~ 1)    
         bar.clear();        
         bar = this.add.graphics();
-        bar.fillStyle(0x333333, 1); // 어두운 회색 배경
+        bar.fillStyle(COLORS.progressTrack, 1); // 어두운 회색 배경
         bar.fillRect(startX, startY, width, height);
-        // [잔여량 게이지 상자] 게이지가 차오르는 색상 (예: 녹색 0x00ff00)
+        // [잔여량 게이지 상자] 게이지가 차오르는 색상 (예: 녹색 COLORS.progressGreenLegacy)
         if (percentage > 0) {
-            bar.fillStyle(0x00ff00, 1); 
+            bar.fillStyle(COLORS.progressGreenLegacy, 1); 
             bar.fillRect(startX, startY, width * percentage, height);
         }
         return {bar:bar, amount:amount, maxAmount:maxAmount, percentage:percentage};
@@ -203,12 +204,12 @@ export default class UIScene extends Phaser.Scene {
         const fontStyle ={
             fontFamily:'Arial',
             fontSize: '24px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             padding:{ x: 2, y: 2 }
         }
         const startX = 30-this.scale.width/2;
         const startY = 40-this.scale.height/2;
-        const menuBg = this.add.rectangle(startX+150,20,300,this.scale.height-60,0x000000,0.7).setStrokeStyle(2,0xffffff)
+        const menuBg = this.add.rectangle(startX+150,20,300,this.scale.height-60,COLORS.modalSurface,0.7).setStrokeStyle(2,COLORS.white)
         .setInteractive(); // 뒤쪽 인게임 클릭 차단;
 
         const sX =startX+21;
@@ -231,8 +232,8 @@ export default class UIScene extends Phaser.Scene {
         tileImage.setScale(scale);
         
         const bgGraphics = this.add.graphics();
-        bgGraphics.fillStyle(0xffffff, 0);
-        bgGraphics.lineStyle(2, 0xffffff, 1);
+        bgGraphics.fillStyle(COLORS.white, 0);
+        bgGraphics.lineStyle(2, COLORS.white, 1);
         bgGraphics.fillPoints(points, true);
         bgGraphics.strokePoints(points, true);
 
@@ -257,17 +258,19 @@ export default class UIScene extends Phaser.Scene {
         const infoTxt =this.add.text(startX+20, this.scale.height/2-40, `storageID: `, fontStyle).setOrigin(0).setFontSize(18);
 
         const facilityContainer = this.add.container(startX, startY+140);
-        const facilityBg = this.add.rectangle(10, 10, 280, this.scale.height-230, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
+        const facilityBg = this.add.rectangle(10, 10, 280, this.scale.height-230, COLORS.modalSurface, 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
         const facilityTxt = this.add.text(20, 15, LanguageData.getText('facility') ,fontStyle).setOrigin(0);
 
         const facilitySlot = this.add.text(280,15, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right');
+        const facilitySlotBar = this.add.graphics();
+            facilitySlotBar.fillStyle(COLORS.progressTrack, 1).fillRect(180, 47, 100, 8);
 
         
 
-        facilityContainer.add([facilityBg,facilityTxt,facilitySlot]);
+        facilityContainer.add([facilityBg,facilityTxt,facilitySlot,facilitySlotBar]);
 
         const garrisonContainer = this.add.container(startX,startY+450);
-        const garrisonBg = this.add.rectangle(10,0,280,200, 0x000000, 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
+        const garrisonBg = this.add.rectangle(10,0,280,200, COLORS.modalSurface, 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
          const garrisonTxt = this.add.text(20, 10, LanguageData.getText('garrison') ,fontStyle).setOrigin(0);
         garrisonContainer.add([garrisonBg,garrisonTxt]);
 
@@ -287,6 +290,7 @@ export default class UIScene extends Phaser.Scene {
             facilityContainer: facilityContainer,
             garrisonContainer: garrisonContainer,
             slotText:facilitySlot,
+            slotBar:facilitySlotBar,
             startX: startX,
             startY: startY,
             tileImage : tileImage,
@@ -315,18 +319,18 @@ export default class UIScene extends Phaser.Scene {
         const fontStyle ={
             fontFamily:'Arial',
             fontSize: '16px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             padding:{ x: 2, y: 2 }
         }
         const fontStyleR ={
             fontFamily:'Arial',
             fontSize: '20px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             padding:{ x: 2, y: 2 }
         }
         
-        const bgcolor = data.team? ( data.team >1 ? 0xff4f4f :  0x2cb9ff  ) : ( 0x000000 ); 
-        const bg = this.add.rectangle(0,0, width,height, (bgColor!=null? bgColor :bgcolor) , 0.7).setStrokeStyle(2,0xffffff).setOrigin(0);
+        const bgcolor = data.team? ( data.team >1 ? COLORS.teamRed :  COLORS.primaryBlue  ) : ( COLORS.modalSurface ); 
+        const bg = this.add.rectangle(0,0, width,height, (bgColor!=null? bgColor :bgcolor) , 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
         
         let num = '';
         if(data.isWorkable ) num = `(${data.labor}/${data.maxLabor})`;
@@ -394,14 +398,15 @@ export default class UIScene extends Phaser.Scene {
         const items = this.tileInfoContainer.items;
         //console.log(tileData.pop)
         
-
+        const height = 70;
        if(tileData.facility.length>=0){
             items.facilityContainer.setVisible(true);
             for(let i= 0; i<tileData.facility.length ; i++){
 
                 const data = tileData.facility[i];
 
-                const container = this.make_tileInfoContainer(tileData.team, data, items.facilityContainer.x +15 ,items.facilityContainer.y +i*70 +45);
+                const container = this.make_tileInfoContainer(tileData.team, data, 
+                    items.facilityContainer.x +15 ,items.facilityContainer.y +i*70 +height);
                  container.on('pointerdown', () => {
                     //서브항목 호출
                     
@@ -418,11 +423,16 @@ export default class UIScene extends Phaser.Scene {
 
             const metaMap = this.scene.get('metaMap');
             let obj = { tag:'addFacility', type:'', add:'facility'};
-            let color = 0x2cb9ff;
+            let color = COLORS.primaryBlue;
+            const usedSlots = tileData.facility.reduce(
+                (total, facility) => total + (Number(facility.slot) || 0),
+                0
+            );
+            const maxSlots = Number(tileData.slot) || 0;
             if(tileData.team<1){
                 
                 obj = { tag:'captureTheSector', type:'', conquest:true};
-                color = 0x2cb9ff;
+                color = COLORS.primaryBlue;
                 //지역 점령
                  this.captureButton.setVisible(true);
                  this.captureButton.nameText.setText(LanguageData.getText('txt_capture'));
@@ -430,115 +440,94 @@ export default class UIScene extends Phaser.Scene {
                  this.captureButton.off('pointerdown');
                  this.captureButton.on('pointerdown', ()=>{
                     const path = metaMap.calculatePath(tileData.q, tileData.r, true);
-                    
                     const confirm2 = ()=>{ };
                     const confirm1 = ()=>{
-                        //점령 확인
-                        if(path.length ==0){  
+                        if(path.length ==0){
                             this.captureButton.setVisible(false);
-                            console.warn('no path'); 
+                            console.warn('no path');
                             return;
+                        }else if(GameData.saveData.fuel - path.length>=0){
+                            GameData.saveData.fuel -= path.length;
                         }else{
-                            //연료가 소모됨
-                            if(GameData.saveData.fuel - path.length>=0){
-                                GameData.saveData.fuel -= path.length;
-                            }else{
-                                this.captureButton.setVisible(false);
-                                console.warn('no fuel'); 
-                                return;
-                            }
+                            this.captureButton.setVisible(false);
+                            console.warn('no fuel');
+                            return;
                         }
-                        
                         tileData.team = 1;
-                        resData.mergeRes( GameData.saveData.storageID, tileData.storageID, true);
+                        resData.mergeRes(GameData.saveData.storageID, tileData.storageID, true);
                         tileData.storageID = GameData.saveData.storageID;
-
                         GameData.saveData.fuel -= path.length;
                         metaMap.renderHexTile(tileData.r, tileData.q);
-                        metaMap.hexTileFogVisible( tileData.r, tileData.q);
+                        metaMap.hexTileFogVisible(tileData.r, tileData.q);
                         this.calculateData();
-                        //metaMap.events.emit(GameEvents.RENDER_TILE, {r:this.tileData.r, q:this.tileData.q, team:1} );
                         this.forceUpdateTileInfo();
                         this.renderResourceBar();
-                    }
 
-                    let message =  `${LanguageData.getText('txt_captureinfo')}\n` ;
-
-                    makeDeciitonModal( this, 'capture',{
-                        titleMessage:LanguageData.getText('txt_capture'), 
+                        this.turnEnd();
+                    };
+                    const message = `${LanguageData.getText('txt_captureinfo')}\n`;
+                    makeDeciitonModal(this, 'capture', {
+                        titleMessage: LanguageData.getText('txt_capture'),
                         infoMessage: message,
-                        pathLength : path.length,
-                        pop : tileData.pop
-                    }, confirm1, confirm2)
-
+                        pathLength: path.length,
+                        pop: tileData.pop
+                    }, confirm1, confirm2);
                 })
             }
             else if(tileData.team>1){
                 obj = { tag:'attack', type:'', conquest:true};
-                color =0xff2d2a;
+                color =COLORS.attackRed;
                 this.captureButton.setVisible(true);
                 this.captureButton.nameText.setText(LanguageData.getText('txt_attack'));
-                 this.captureButton.bg.setFillStyle( color )
-                 this.captureButton.off('pointerdown');
-                 this.captureButton.on('pointerdown', ()=>{
-
-                 
+                this.captureButton.bg.setFillStyle(color);
+                this.captureButton.off('pointerdown');
+                this.captureButton.on('pointerdown', ()=>{
                     const path = metaMap.calculatePath(tileData.q, tileData.r, true);
-                    const confirm2 = ()=>{ 
-                        //수동공격
+                    const confirm2 = ()=>{
                         this.captureButton.setVisible(false);
-                        //this.scene.close();
                     };
                     const confirm1 = ()=>{
-                        //자동공격 (WIP)
-                        //주둔군 편성 및 추가 기능을 넣어야함... 
                         this.captureButton.setVisible(false);
                         if(Math.random() < 0.4){
-                            console.warn('패배했습니다')
+                            console.warn('attack failed');
                         }else{
-                            console.warn('전투 승리, 지역을 점령합니다.')
                             tileData.team = 1;
                             GameData.saveData.fuel -= path.length;
-                            if(tileData.garrison.length>0){
-                                //주둔군이 있는 경우
-                                for(let i = 0 ; i < tileData.garrison.length ; i++){
-                                    const inf = tileData.garrison[i];
-                                    inf.team = 1;
-
-                                }
+                            for(const defender of tileData.garrison){
+                                defender.team = 1;
                             }
                             metaMap.renderHexTile(tileData.r, tileData.q);
-                            metaMap.hexTileFogVisible( tileData.r, tileData.q);
+                            metaMap.hexTileFogVisible(tileData.r, tileData.q);
                         }
-                        //metaMap.events.emit(GameEvents.RENDER_TILE, {r:this.tileData.r, q:this.tileData.q, team:1} );
                         this.forceUpdateTileInfo();
                         this.renderResourceBar();
                         this.turnEnd();
-                    }
+                    };
                     const dec = this.make_tileDecisionInfo(
                         LanguageData.getText('txt_attack'),
-                        `${LanguageData.getText('txt_attackinfo')}\n\n Fuel: -${path.length}` ,
+                        `${LanguageData.getText('txt_attackinfo')}\n\n Fuel: -${path.length}`,
                         confirm1, confirm2);
                     dec.items.btA.nameTxt.setText(LanguageData.getText('attack_auto'));
                     dec.items.btB.nameTxt.setText(LanguageData.getText('attack_manual'));
-                })
+                });
             }
             else{
-                const addFacilityBt = this.make_tileInfoContainer(tileData.team, obj, 
-                items.facilityContainer.x+15, items.facilityContainer.y + tileData.facility.length*70 +45,
-                color);
-                addFacilityBt.on('pointerdown', () => {
-                    if(tileData.team==1){
-                        if(addFacilityBt.itemData !=null){
-                            this.renderSubTileInfo(addFacilityBt.itemData, true, tileData.team!=1);
+                if (usedSlots < maxSlots) {
+                    const addFacilityBt = this.make_tileInfoContainer(tileData.team, obj,
+                    items.facilityContainer.x+15, items.facilityContainer.y + tileData.facility.length*70 + height,
+                    color);
+                    addFacilityBt.on('pointerdown', () => {
+                        if(tileData.team==1){
+                            if(addFacilityBt.itemData !=null){
+                                this.renderSubTileInfo(addFacilityBt.itemData, true, tileData.team!=1);
+                            }
+                            this.forceUpdateTileInfo();
+                            this.renderResourceBar();
                         }
-                        this.forceUpdateTileInfo();
-                        this.renderResourceBar();
-                    }
-                    
-                });    
-                items.facilityList.push(addFacilityBt);
-                this.tileInfoContainer.add(addFacilityBt);
+                    });
+                    items.facilityList.push(addFacilityBt);
+                    this.tileInfoContainer.add(addFacilityBt);
+                }
             }
                 
             
@@ -561,7 +550,7 @@ export default class UIScene extends Phaser.Scene {
             if(tileData.team==1){
                  const addGarrisonBt = this.make_tileInfoContainer(tileData.team, {tag:'add Garrison', type:'' ,add:'garrison'}, 
                     items.garrisonContainer.x+15, items.garrisonContainer.y + tileData.garrison.length*70 +45,
-                    0x43c563);
+                    COLORS.garrisonGreen);
                 items.garrisonList.push(addGarrisonBt);
                 this.tileInfoContainer.add(addGarrisonBt);
             }
@@ -591,6 +580,8 @@ export default class UIScene extends Phaser.Scene {
             }
         }
         this.tileData = tileData;
+        const metaMap = this.scene.get('metaMap');
+        metaMap.tileMap.get(`${tileData.q},${tileData.r}`)?.updateFacilitySlots(tileData.facility);
         const items = this.tileInfoContainer.items;
         //디버그
         //console.log(tileData.res);
@@ -600,7 +591,7 @@ export default class UIScene extends Phaser.Scene {
             items.bar.clear();
              const bardata = renderingPercentBar(this, 
                 {amount:tileData.rad, maxAmount:maxRad, startX:items.startX+10, startY:items.startY+80, width:280, height:10, 
-                    halfColor:0xff6644});
+                    halfColor:COLORS.progressOver});
             items.bar = bardata.bar;
             this.tileInfoContainer.add(items.bar);
             items.radText.setText( `Rad: ${tileData.rad}/${maxRad}(${ Math.ceil(bardata.percentage*1000)/10 }%)`)
@@ -647,6 +638,13 @@ export default class UIScene extends Phaser.Scene {
             let maxNum = tileData.slot;
             items.facilityText.setText( `${LanguageData.getText('facility')}`  );
             items.slotText.setText(`slot: ${num}/${maxNum}`)
+            const slotRatio = maxNum > 0 ? Phaser.Math.Clamp(num / maxNum, 0, 1) : 0;
+            items.slotBar.clear();
+            items.slotBar.fillStyle(COLORS.progressTrack, 1).fillRect(180, 47, 100, 8);
+            if (slotRatio > 0) {
+                items.slotBar.fillStyle(num > maxNum ? COLORS.teamRed : COLORS.progressGreenLegacy, 1)
+                    .fillRect(180, 47, 100 * slotRatio, 8);
+            }
         }else{
             //미탐험지역
             this.captureButton.setVisible(false)
@@ -743,12 +741,12 @@ export default class UIScene extends Phaser.Scene {
         const fontStyle ={
             fontFamily:'Arial',
             fontSize: '24px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             padding:{ x: 2, y: 2 }
         }
         const startX = this.scale.width- 820;
         const startY = 32;
-        const menuBg = this.add.rectangle(0,0,this.scale.width,60,0x000000,0.9).setStrokeStyle(2,0xffffff).setOrigin(0)
+        const menuBg = this.add.rectangle(0,0,this.scale.width,60,COLORS.modalSurface,0.9).setStrokeStyle(2,COLORS.white).setOrigin(0)
         .setInteractive(); // 뒤쪽 인게임 클릭 차단;
 
         const pauseBtn =  this.makeButton(50,30,80,50, 'MENU');
@@ -763,66 +761,18 @@ export default class UIScene extends Phaser.Scene {
         const padding = 180;
         const manPower = this.makeResourceButton(startX,startY,160,50, '👤',` 0/0/10`);
         manPower.on('pointerdown', ()=>{
-            
-            const res=    resData.getRes(GameData.saveData.storageID);
-            const count = {house:0, labor:0 }
-           // console.log(res[1])
-            if(res!=null){
-               console.table(res.pop)
-            }
-            console.warn(`labor:${res.labor}/${res.maxLabor}, house: ${res.house}`)
-            
-            
+            openPopulationModal(this, { mode: 'view' });
         })
         
 
         const ammo = this.makeResourceButton(startX+padding*1, startY,160,50,'🔫', `0/1000`);
-        ammo.on('pointerdown', ()=>{
-
-            const res= resData.getRes(GameData.saveData.storageID);
-            const count = {weapon:0, ammo:0}
-           // console.log(res[1])
-            if(res!=null){
-                for(let i = 0 ; i<res.weapons.length ;i++){
-                    const item = res.weapons[i];
-                    count[item.type] += item.num;
-                }
-                console.table(res.weapons)
-            }
-           console.warn(`Total weapons: \nWeapon: ${count.weapon}/ AMmo: ${count.ammo}`);
-        })
+        ammo.on('pointerdown', ()=> openResourceModal(this, 'weapons'));
          
         const food = this.makeResourceButton(startX+padding*2,startY,160,50, '🥔',`0/1000`); 
-        food.on('pointerdown', ()=>{
-
-            const res= resData.getRes(GameData.saveData.storageID);
-            const count = {fresh:0, perm:0}
-           // console.log(res[1])
-            if(res!=null){
-                for(let i = 0 ; i<res.foods.length ;i++){
-                    const food = res.foods[i];
-                    count[food.fresh]+=food.num;
-                }
-                console.table(res.foods)
-            }
-           console.warn(`Total foods: \nfresh: ${count.fresh}/ perm: ${count.perm}`);
-        })
+        food.on('pointerdown', ()=> openResourceModal(this, 'foods'));
 
         const misc = this.makeResourceButton(startX+padding*3,startY,160,50, '⚙️', `0/1000`);
-         misc.on('pointerdown', ()=>{
-
-            const res= resData.getRes(GameData.saveData.storageID);
-            const count = {misc:0}
-            if(res!=null){
-                
-                for(let i = 0 ; i<res.miscs.length ;i++){
-                    const item = res.miscs[i];
-                    count.misc+=item.num;
-                }
-                console.table(res.miscs)
-            }
-            console.warn(`Total miscs: ${count.misc}`);
-        })
+        misc.on('pointerdown', ()=> openResourceModal(this, 'miscs'));
 
 
         const fuel = this.makeResourceButton(startX+padding*4,startY,160,50, '⛽',`0/1000`); //
@@ -852,19 +802,19 @@ export default class UIScene extends Phaser.Scene {
          const iconStyle ={
             fontFamily:'Arial',
             fontSize: '24px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             padding:{ x: 2, y: 2 }
         }
           const fontStyle ={
             fontFamily:'Arial',
             fontSize: '24px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             align:'right',
             padding:{ x: 2, y: 2 },
             fixedWidth:width
         }
-        const color = options.color?? 0x000000;
-         const bg = this.add.rectangle(0,0,width,height, color ,1).setStrokeStyle(2,0xffffff).setOrigin(0.5);
+        const color = options.color?? COLORS.modalSurface;
+         const bg = this.add.rectangle(0,0,width,height, color ,1).setStrokeStyle(2,COLORS.white).setOrigin(0.5);
         const iconTxt = this.add.text(-width/2+10,0, icon, iconStyle).setOrigin(0,0.5);
         const nameTxt = this.add.text(width/2-10,0,text, fontStyle).setOrigin(1,0.5);
 
@@ -883,7 +833,7 @@ export default class UIScene extends Phaser.Scene {
         this.pauseMenuContainer.setDepth(100);
 
         // 어두운 반투명 배경 레이어 (화면 전체 덮기)
-        const overlay = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x000000, 0.7)
+        const overlay = this.add.rectangle(0, 0, this.scale.width, this.scale.height, COLORS.black, 0.7)
         .setInteractive({ useHandCursor: true });
         overlay.on('pointerdown', () => {
             // UIScene -> GameScene으로 재개 이벤트 발송
@@ -893,18 +843,18 @@ export default class UIScene extends Phaser.Scene {
 //            .setInteractive(); // 뒤쪽 인게임 클릭 차단
 
         // 팝업 박스
-        const menuBg = this.add.rectangle(0, 0, 320, 240, 0x222222, 0.95)
-            .setStrokeStyle(2, 0xffffff);
+        const menuBg = this.add.rectangle(0, 0, 320, 240, COLORS.darkerGray, 0.95)
+            .setStrokeStyle(2, COLORS.white);
 
         const titleText = this.add.text(0, -80, LanguageData.getText('paused'), {
             fontSize: '28px',
-            fill: '#ffffff'
+            fill: CSS_COLORS.white
         }).setOrigin(0.5);
 
         // 계속하기 (Resume) 버튼
         const resumeBtn = this.add.text(0, -10, LanguageData.getText('resume'), {
             fontSize: '20px',
-            fill: '#00ff00'
+            fill: CSS_COLORS.progressGreen
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
         resumeBtn.on('pointerdown', () => {
@@ -924,7 +874,7 @@ export default class UIScene extends Phaser.Scene {
         });
         const seedNameText = this.add.text(0, 90, `Seed: ${this.seedName}` , {
             fontSize: '16px',
-            fill: '#ffffff'
+            fill: CSS_COLORS.white
         }).setOrigin(0.5);
         // 컨테이너에 요소 추가
         this.pauseMenuContainer.add([overlay, menuBg, titleText, resumeBtn, mainBtn,seedNameText]);
@@ -941,9 +891,9 @@ export default class UIScene extends Phaser.Scene {
         // 원하시는 정렬 방식에 따라 x, y 값을 조절하세요.
         const txt = this.add.text(-30, 0, message, {
             fontSize: '24px',
-            color: '#ffffff',
+            color: CSS_COLORS.white,
             fontFamily: 'Arial Black',
-            stroke: '#000000',
+            stroke: CSS_COLORS.black,
             strokeThickness: 3,
             fontWeight: 'bold'
         }).setOrigin(0, 0.5); // 세로 정렬 중심을 맞춤
@@ -989,6 +939,12 @@ export default class UIScene extends Phaser.Scene {
             if(this.subTileInfoContainer.func!=null) this.subTileInfoContainer.func(); 
             if(this.subTileInfoContainer.rawdata?.state=='destroy') this.subTileInfoContainer.destroy();
         }
+        if (this.populationModal?.active && this.populationModal.refresh) {
+            this.populationModal.refresh();
+        }
+        if (this.resourceItemsModal?.active && this.resourceItemsModal.refresh) {
+            this.resourceItemsModal.refresh();
+        }
         
     }
     makeButton(x,y, width,height, text, options={}){
@@ -1000,11 +956,11 @@ export default class UIScene extends Phaser.Scene {
          const fontStyle ={
             fontFamily:'Arial',
             fontSize: '16px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             padding:{ x: 2, y: 2 }
         }
-        const color = options.color?? 0x000000;
-         const bg = this.add.rectangle(0,0,width,height, color ,1).setStrokeStyle(2,0xffffff).setOrigin(0.5);
+        const color = options.color?? COLORS.modalSurface;
+         const bg = this.add.rectangle(0,0,width,height, color ,1).setStrokeStyle(2,COLORS.white).setOrigin(0.5);
          
         const nameTxt = this.add.text(0,0, LanguageData.getText(text), fontStyle).setOrigin(0.5);
 

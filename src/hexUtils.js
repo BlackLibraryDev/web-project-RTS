@@ -2,6 +2,7 @@
 import { GameData } from './core/data.js';
 import { HEX_SIZE } from './HexTile.js';
 import { startX, startY } from './metaMap.js';
+import { COLORS } from './core/theme.js';
 
 
 // 1. 두 헥스 좌표 간의 거리 계산
@@ -135,14 +136,14 @@ export class TerritoryBorderRenderer {
         if (!playerStorageID || !Array.isArray(mapDatas)) return;
 
         const {
-            color = 0x38bdf8,        // 영토 대표 색상 (하늘색)
+            color = COLORS.territoryBlue,        // 영토 대표 색상 (하늘색)
             fillAlpha = 0.14,        // 영토 내부 반투명 색상 농도
             glowAlpha = 0.35,        // 외곽선 아래 깔리는 글로우 투명도
             glowWidth = 8,           // 글로우 두께
             lineWidth = 5,         // 메인 점선 두께
             lineAlpha = 1.0,
-            dashLen = 7,
-            gapLen = 4,
+            dashLen = 6,
+            gapLen = 6, //점선 간격
             insetRatio = 0.94
         } = options;
 
@@ -209,7 +210,7 @@ export class TerritoryBorderRenderer {
 
         // 3. 최상단 선명한 점선
         if (borderSegments.length > 0) {
-            this.graphics.lineStyle(lineWidth, 0xffffff, lineAlpha);
+            this.graphics.lineStyle(lineWidth, COLORS.white, lineAlpha);
             for (const seg of borderSegments) {
                 this.drawDashedSegment(seg.p1, seg.p2, dashLen, gapLen);
             }

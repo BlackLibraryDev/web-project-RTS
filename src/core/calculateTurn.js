@@ -132,7 +132,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
                 if(w.house !=''){
                     w.work = ''; 
                 }else{
-                    w.work = 'no house'
+                    w.work = 'no house';
                 }
                 
             });
@@ -197,6 +197,19 @@ export function calculateResourceData(scene, isTurnEnd=false){
                             facil.amount = 0;
                             if(facil.type=='house'){
                                 facil.isWorkable=false;
+                                const housingRes = resData.getRes(mapdata.storageID);
+                                facil.pop ??= [];
+                                for (const person of mapdata.pop ?? []) {
+                                    if ((person.house === '' || person.house == null) && facil.pop.length < facil.maxAmount) {
+                                        person.house = facil.id;
+                                        person.work = '';
+                                        facil.pop.push(person);
+                                        housingRes.pop.push(person);
+                                    }
+                                }
+                                facil.amount = facil.pop.length;
+                                housingRes.house += Number(facil.maxAmount) || 0;
+                                mapdata.house += Number(facil.maxAmount) || 0;
                             }
                         }
                     }

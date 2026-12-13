@@ -326,11 +326,14 @@ export default class metaMap extends Phaser.Scene {
     }
     renderHexTile( r, q){
        // const terrainId = this.mapdatas[r][q].id;\
+        const key = `${q},${r}`;
+        const previousTile = this.tileMap.get(key);
+        if (previousTile) previousTile.destroy();
         const terrainType = this.mapDatas[r][q];
         const team = this.mapDatas[r][q].team;
         const pos = axialToPixel(q, r);
         const tileInstance = new HexTile(this, pos.x, pos.y, q, r, terrainType, team );
-        this.tileMap.set(`${q},${r}`, tileInstance);
+        this.tileMap.set(key, tileInstance);
     }
     clearFogMap(){
         // 기존 타일 인스턴스 제거

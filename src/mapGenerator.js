@@ -60,7 +60,6 @@ export function generateRectangularNoiseMapDatas(width, height, seed = 'default_
 
 
             actualTerrain.team = 0;
-            actualTerrain.slot = 8;
 
             //resData.getRes( actualTerrain.storageID).pop = [... actualTerrain.pop];
             //actualTerrain.pop = null;

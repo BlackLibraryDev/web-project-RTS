@@ -1,5 +1,6 @@
 import { GameData, resData } from "./core/data.js";
 import { LanguageData } from "./core/translate.js";
+import { COLORS, CSS_COLORS } from "./core/theme.js";
 
 export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null , onConfirm2=null){
 
@@ -29,14 +30,14 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
     const TitlefontStyle ={
         fontFamily:'Arial',
         fontSize: '28px',
-        fill: '#ffffff',
+        fill: CSS_COLORS.white,
         align: 'center',
         padding:{ x: 2, y: 2 }
     } 
     const fontStyle ={
         fontFamily:'Arial',
         fontSize: '20px',
-        fill: '#ffffff',
+        fill: CSS_COLORS.white,
         align: 'center',
         padding:{ x: 2, y: 2 },
         wordWrap: {
@@ -50,10 +51,10 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
     };
 
     
-    const menuBg = scene.add.rectangle(-width/2,-height/2 +50, width , height ,0x000000,0.7).setStrokeStyle(2,0xffffff)
+    const menuBg = scene.add.rectangle(-width/2,-height/2 +50, width , height ,COLORS.black,0.7).setStrokeStyle(2,COLORS.white)
     .setInteractive().setOrigin(0); // 뒤쪽 인게임 클릭 차단;
     // 어두운 반투명 배경 레이어 (화면 전체 덮기)
-    const overlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0.1)
+    const overlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, COLORS.black, 0.1)
     .setInteractive({ useHandCursor: true });
     overlay.on('pointerdown', () => {
         closeModal();
@@ -63,8 +64,8 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
 
     const subTxt = scene.add.text(0, startY+80, infoMessage, fontStyle).setOrigin(0.5,0);
     
-    const Btconfirm = scene.makeButton(0, startY+height-30, 200, 40, LanguageData.getText('confirm'), {color:0x2cb9ff});
-    const Bt_A = scene.makeButton(-90, startY+height-30, 160, 40, LanguageData.getText('confirm'), {color:0x2cb9ff});
+    const Btconfirm = scene.makeButton(0, startY+height-30, 200, 40, LanguageData.getText('confirm'), {color:COLORS.primaryBlue});
+    const Bt_A = scene.makeButton(-90, startY+height-30, 160, 40, LanguageData.getText('confirm'), {color:COLORS.primaryBlue});
     const Bt_B = scene.makeButton(+90, startY+height-30, 160, 40, LanguageData.getText('cancel'));
 
     container.items={
@@ -113,16 +114,14 @@ function makeCaptureModal(scene, container, options ){
     const fontStyle ={
         fontFamily:'Arial',
         fontSize: '20px',
-        fill: '#ffffff',
+        fill: CSS_COLORS.white,
         align: 'center',
         padding:{ x: 2, y: 2 },
     } 
 
     const res = resData.getRes(GameData.saveData.storageID);
-    //console.log(res.pop)
-    //데이터 가공
     if(options.pop.length>0){
-        container.items.subText.text += `그들은 당신을 환영하지 않을 것입니다.\n`;
+        container.items.subText.text += `\nThey will not join your faction.\n`;
     }
     
     let num = 0;
@@ -135,9 +134,7 @@ function makeCaptureModal(scene, container, options ){
         text2.text = `라이플맨(${num}/${res.pop.length})`;
     }
     const confirm = () =>{
-        //돌려 줄 함수
         if(num>0){
-            //기존 함수에서 제거해야 하는데 안됨...
             for( let i = 0 ; i < res.pop.length ; i++){
                 const person = res.pop[i];
                 person.house = '';
@@ -153,13 +150,13 @@ function makeCaptureModal(scene, container, options ){
 
     const ct = scene.add.container(-160,0);
 
-    const box = scene.add.rectangle(0, 40,200,80 ,0x000000,0.7).setStrokeStyle(2,0xffffff).setOrigin(0,0);
-    const text = scene.add.text(0, 40, '병력 파견', fontStyle).setOrigin(0,0);
-    const text2 = scene.add.text(5, 80, '라이플맨 (1/4)', fontStyle).setOrigin(0,0).setFontSize(24);
+    const box = scene.add.rectangle(0, 40,200,80 ,COLORS.black,0.7).setStrokeStyle(2,COLORS.white).setOrigin(0,0);
+    const text = scene.add.text(0, 40, '병력 선택', fontStyle).setOrigin(0,0);
+    const text2 = scene.add.text(5, 80, `라이플맨 (${num}/${res.pop.length})`, fontStyle).setOrigin(0,0).setFontSize(24);
 
-    const weapon = scene.add.rectangle(210, 40,100,80 ,0x000000,0.7).setStrokeStyle(2,0xffffff).setOrigin(0,0);
+    const weapon = scene.add.rectangle(210, 40,100,80 ,COLORS.black,0.7).setStrokeStyle(2,COLORS.white).setOrigin(0,0);
     const weaponText = scene.add.text(210, 40, '무기', fontStyle).setOrigin(0,0);
-     const weaponText2 = scene.add.text(215, 80, 'AKM', fontStyle).setOrigin(0,0).setFontSize(24);;
+    const weaponText2 = scene.add.text(215, 80, 'AKM', fontStyle).setOrigin(0,0).setFontSize(24);
 
     const btDown= scene.makeButton(-30 ,80, 40,40, '-');
     btDown.on('pointerdown', () => {
@@ -177,8 +174,6 @@ function makeCaptureModal(scene, container, options ){
 
     return confirm;
 }
-
-
 export function makeTileDecisionModal(scene, titleMessage, infoMessage, onConfirm =null , onConfirm2=null){
 
         if(scene.decisionContainer!=null) {
@@ -197,14 +192,14 @@ export function makeTileDecisionModal(scene, titleMessage, infoMessage, onConfir
         const TitlefontStyle ={
             fontFamily:'Arial',
             fontSize: '28px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             align: 'center',
             padding:{ x: 2, y: 2 }
         } 
          const fontStyle ={
             fontFamily:'Arial',
             fontSize: '20px',
-            fill: '#ffffff',
+            fill: CSS_COLORS.white,
             align: 'center',
             padding:{ x: 2, y: 2 },
             wordWrap: {
@@ -218,10 +213,10 @@ export function makeTileDecisionModal(scene, titleMessage, infoMessage, onConfir
         };
 
         
-        const menuBg = scene.add.rectangle(-width/2,-height/2 +50, width , height ,0x000000,0.7).setStrokeStyle(2,0xffffff)
+        const menuBg = scene.add.rectangle(-width/2,-height/2 +50, width , height ,COLORS.black,0.7).setStrokeStyle(2,COLORS.white)
         .setInteractive().setOrigin(0); // 뒤쪽 인게임 클릭 차단;
         // 어두운 반투명 배경 레이어 (화면 전체 덮기)
-        const overlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0)
+        const overlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, COLORS.black, 0)
         .setInteractive({ useHandCursor: true });
         overlay.on('pointerdown', () => {
             closeModal();
@@ -231,8 +226,8 @@ export function makeTileDecisionModal(scene, titleMessage, infoMessage, onConfir
 
         const subTxt = scene.add.text(0, startY+80, infoMessage, fontStyle).setOrigin(0.5,0);
         
-        const Btconfirm = scene.makeButton(0, startY+height-30, 200, 40, LanguageData.getText('confirm'), {color:0x2cb9ff});
-        const Bt_A = scene.makeButton(-90, startY+height-30, 160, 40, LanguageData.getText('confirm'), {color:0x2cb9ff});
+        const Btconfirm = scene.makeButton(0, startY+height-30, 200, 40, LanguageData.getText('confirm'), {color:COLORS.primaryBlue});
+        const Bt_A = scene.makeButton(-90, startY+height-30, 160, 40, LanguageData.getText('confirm'), {color:COLORS.primaryBlue});
         const Bt_B = scene.makeButton(+90, startY+height-30, 160, 40, LanguageData.getText('cancel'));
 
         scene.decisionContainer.items={

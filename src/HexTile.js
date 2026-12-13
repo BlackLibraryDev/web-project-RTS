@@ -1,18 +1,34 @@
 import { GameData } from "./core/data.js";
+import { COLORS, CSS_COLORS } from "./core/theme.js";
 
 // src/HexTile.js
 export const HEX_SIZE = 72; // 타일 반지름(px)
+export const FACILITY_ICON_TEXTURES = {};
+export const FACILITY_ICON_EMOJIS = {
+    redwood: '🌲', water: '💧', junkMine: '⛏️', well: '🚰', carScrap: '🚗',
+    gasStation: '⛽', apartment: '🏢', boardingHouse: '🏠', baseCamp: '🏕️',
+    mouseFarm: '🐭', fishBay: '🎣', yard: '🌾', huntingR: '🏹', waterPump: '🚰',
+    radCleaner: '☢️', smith: '⚒️', zoo: '🦓', smallFarm: '🌱', bucher: '🥩'
+};
+const EMPTY_FACILITY_TEXTURE = 'facility_slot_empty';
+
+function ensureEmptyFacilityTexture(scene){
+    if (scene.textures.exists(EMPTY_FACILITY_TEXTURE)) return;
+    const texture = scene.textures.createCanvas(EMPTY_FACILITY_TEXTURE, 1, 1);
+    texture.context.clearRect(0, 0, 1, 1);
+    texture.refresh();
+}
 
 // 지형 정의 (이동 비용, 색상 등)
 export const TERRAIN_TYPES = {
-    FOG: {id:-1, tag:'fog',  slot:0, color:0x333333, moveCost:1, isWalkable: true},
-    EMPTY: { id: 0,tag:'empty',  slot:0, color: 0x000000, moveCost: 1 ,isWalkable: false},
-    WATER: { id: 1,tag:'water',  slot:1, color: 0x3388cc, moveCost: 2 ,isWalkable: false},
-    REDWOOD: { id: 2,tag:'redwood',  slot:7, color: 0xf3572c, moveCost: 2 ,isWalkable: true},
-    FIELD: { id: 3,tag: 'field', slot:8, color: 0x55aa55, moveCost: 1 ,isWalkable: true},
-    MOUNTAIN: { id: 4,tag:'mountain',  slot:4,  color: 0x885522, moveCost: 5 ,isWalkable: true},
-    ROAD: { id: 12, tag:'load', slot:0, color: 0xddccaa, moveCost: 0.5 ,isWalkable: true},
-    VIL: { id: 11, tag:'vil', slot:9, color: 0xcc3333, moveCost: 1,isWalkable: true }
+    FOG: {id:-1, tag:'fog',  slot:0, color:COLORS.terrainFog, moveCost:1, isWalkable: true},
+    EMPTY: { id: 0,tag:'empty',  slot:0, color: COLORS.terrainEmpty, moveCost: 1 ,isWalkable: false},
+    WATER: { id: 1,tag:'water',  slot:1, color: COLORS.terrainWater, moveCost: 2 ,isWalkable: false},
+    REDWOOD: { id: 2,tag:'redwood',  slot:6, color: COLORS.terrainRedwood, moveCost: 2 ,isWalkable: true},
+    FIELD: { id: 3,tag: 'field', slot:6, color: COLORS.terrainField, moveCost: 1 ,isWalkable: true},
+    MOUNTAIN: { id: 4,tag:'mountain',  slot:4,  color: COLORS.terrainMountain, moveCost: 5 ,isWalkable: true},
+    ROAD: { id: 12, tag:'load', slot:0, color: COLORS.terrainRoad, moveCost: 0.5 ,isWalkable: true},
+    VIL: { id: 11, tag:'vil', slot:6, color: COLORS.terrainVillage, moveCost: 1,isWalkable: true }
 };
 
 
@@ -35,9 +51,23 @@ export class HexTile extends Phaser.GameObjects.Container {
         // 2. 타일 상단 텍스트 (좌표 또는 건물/지형 이름 표시)
         this.label = scene.add.text(0, 0, `${q},${r}`, {
             fontSize: '14px',
-            fill: '#ffffff'
+            fill: CSS_COLORS.white
         }).setOrigin(0.5);
         this.add(this.label);
+
+        ensureEmptyFacilityTexture(scene);
+        this.facilitySlots = Array.from({ length: 6 }, (_, index) => {
+            const angle = (Math.PI / 180) * (60 * index - 30);
+            const slot = scene.add.container(40 * Math.cos(angle), 40 * Math.sin(angle));
+            slot.image = scene.add.image(0, 0, EMPTY_FACILITY_TEXTURE).setDisplaySize(32, 32);
+            slot.emoji = scene.add.text(0, 0, '', {
+                fontFamily: 'Arial', fontSize: '36px', fill: CSS_COLORS.white
+            }).setOrigin(0.5).setStroke(CSS_COLORS.black, 3);
+            slot.add([slot.image, slot.emoji]);
+            this.add(slot);
+            return slot;
+        });
+        this.updateFacilitySlots(terrainType.facility);
 
         // 3. 마우스 클릭 히트 영역(Hit Area) 설정
         const points = this.getHexPoints();
@@ -60,6 +90,40 @@ export class HexTile extends Phaser.GameObjects.Container {
 
         // 씬에 Container 추가
         scene.add.existing(this);
+    }
+
+    updateFacilitySlots(facilities = []){
+        const list = Array.isArray(facilities) ? facilities : [];
+        let slotIndex = 0;
+
+        for (const facility of list) {
+            const requestedSlots = Math.max(0, Math.floor(Number(facility?.slot) || 0));
+            const textureKey = facility
+                ? (FACILITY_ICON_TEXTURES[facility.tag] ?? `facility_${facility.tag}`)
+                : null;
+            const hasTexture = Boolean(textureKey && this.scene.textures.exists(textureKey));
+            const slotCount = Math.min(requestedSlots, this.facilitySlots.length - slotIndex);
+
+            for (let i = 0; i < slotCount; i++, slotIndex++) {
+                const slot = this.facilitySlots[slotIndex];
+                slot.facilityTag = facility.tag;
+                if (hasTexture) {
+                    slot.image.setTexture(textureKey).setVisible(true);
+                    slot.emoji.setVisible(false);
+                } else {
+                    slot.image.setTexture(EMPTY_FACILITY_TEXTURE).setVisible(true);
+                    slot.emoji.setText(FACILITY_ICON_EMOJIS[facility.tag] ?? '🏗️');
+                    slot.emoji.setVisible(true);
+                }
+            }
+        }
+
+        for (; slotIndex < this.facilitySlots.length; slotIndex++) {
+            const slot = this.facilitySlots[slotIndex];
+            slot.facilityTag = null;
+            slot.image.setTexture(EMPTY_FACILITY_TEXTURE).setVisible(true);
+            slot.emoji.setText('').setVisible(false);
+        }
     }
 
     // 육각형 꼭짓점 계산 (Pointy-Top)
@@ -93,15 +157,15 @@ export class HexTile extends Phaser.GameObjects.Container {
         const points = this.getHexPoints();
         this.bgGraphics.clear();
         this.bgGraphics.fillStyle(terrain.color, 0);
-        this.bgGraphics.lineStyle(2, 0x111111, 0.8);
+        this.bgGraphics.lineStyle(2, COLORS.tileOutline, 0.8);
         this.bgGraphics.fillPoints(points, true);
         this.bgGraphics.strokePoints(points, true);
         
         /*
         if(team>0){
             this.teamGraphics.clear()
-            this.teamGraphics.fillStyle((team >1 ? 0xff4f4f :  0x2fb9ff  ) , 0.5)
-            //this.teamGraphics.lineStyle(2, (team >1 ? 0xff4f4f :  0x2cb9ff  ), 1);
+            this.teamGraphics.fillStyle((team >1 ? COLORS.teamRed :  COLORS.primaryBlueAlt  ) , 0.5)
+            //this.teamGraphics.lineStyle(2, (team >1 ? COLORS.teamRed :  COLORS.primaryBlue  ), 1);
             this.teamGraphics.fillPoints(points, true);
             this.teamGraphics.strokePoints(points, true);
         }
