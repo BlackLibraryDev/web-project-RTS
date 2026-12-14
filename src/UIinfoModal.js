@@ -1,4 +1,4 @@
-import { GameData, resData } from "./core/data.js";
+import { GameData, getOwnedInventory } from "./core/data.js";
 import { createFacilityData } from './core/facilities.js';
 import { LanguageData } from "./core/translate.js";
 import { COLORS, CSS_COLORS } from './core/theme.js';
@@ -371,6 +371,10 @@ function renderSubModal_add(scene, container, data){
     
     //건설항목 등 무언가 추가하는 경우
     items.list = [];
+    if(items.addTabs){
+        items.addTabs.forEach((button) => button.destroy());
+    }
+    items.addTabs = [];
     const addList = [];
     switch(scene.tileData.tag){
         case 'water':
@@ -391,40 +395,64 @@ function renderSubModal_add(scene, container, data){
         break
     }
 
-    for(let n = 0 ; n<addList.length; n++){
-        const ct = scene.make_tileInfoContainer(1, addList[n], items.startX+15, items.startY +60 + n*60);
-        ct.nameText.setText(  `+add ${LanguageData.getText( ct.itemData.tag )} `);
-        const spent = ct.itemData.cost;
-        let txt = ''
-        if(spent!=null){
-                Object.keys(spent).forEach((item) => {
-                txt += `${item}: ${Math.abs(spent[item]) }`
-                //spent[item] = -Math.abs(spent[item])
-                
-            });
-        }
-        
-        ct.infoText.setText( txt );
-        ct.off('pointerDown');
-        ct.on('pointerdown', () => {
-            //클릭 시 건물 추가
-            const spent =ct.itemData.cost;
+    const categories = ['all', ...new Set(addList.map((facility) => facility.type).filter(Boolean))];
+    let activeCategory = 'all';
+    const drawFacilityList = () => {
+        items.list.forEach((item) => item.destroy());
+        items.list = [];
+        const filteredList = activeCategory === 'all'
+            ? addList
+            : addList.filter((facility) => facility.type === activeCategory);
+
+        filteredList.forEach((facility, index) => {
+            const ct = scene.make_tileInfoContainer(1, facility, items.startX+15, items.startY +65 + index*60);
+            ct.nameText.setText(`+add ${LanguageData.getText(ct.itemData.tag)} `);
+            const spent = ct.itemData.cost;
+            let txt = '';
             if(spent!=null){
                 Object.keys(spent).forEach((item) => {
-                    //GameData.saveData[item] += spent[item] ;
-                })
+                    txt += `${item}: ${Math.abs(spent[item])}`;
+                });
             }
-            scene.tileData.facility.push( ct.itemData );
-            
-            //scene.registry.events.emit(GameEvents.TURN_END, false);
-            scene.calculateData();
-            scene.forceUpdateTileInfo();
-            scene.renderResourceBar([null, spent ]);
-            scene.renderSubTileInfo(null,false);
+            ct.infoText.setText(txt);
+            ct.off('pointerDown');
+            ct.on('pointerdown', () => {
+                const cost = ct.itemData.cost;
+                scene.tileData.facility.push(ct.itemData);
+                scene.calculateData();
+                scene.forceUpdateTileInfo();
+                scene.renderResourceBar([null, cost]);
+                scene.renderSubTileInfo(null,false);
+            });
+            items.list.push(ct);
+            container.add(ct);
         });
-        items.list.push( ct );
-        container.add( ct );
-    }
+    };
+
+    const tabGap = 4;
+    const tabWidth = (270 - tabGap * (categories.length - 1)) / categories.length;
+    categories.forEach((category, index) => {
+        const label = category === 'all' ? '전체' : LanguageData.getText(category);
+        const button = scene.makeButton(
+            items.startX + 15 + index * (tabWidth + tabGap) + tabWidth / 2,
+            items.startY + 35,
+            tabWidth,
+            30,
+            label,
+            { color: category === activeCategory ? COLORS.primaryBlue : COLORS.card }
+        );
+        button.nameTxt.setFontSize(`${Math.min(14, Math.max(9, tabWidth * 0.22))}px`);
+        button.on('pointerdown', () => {
+            activeCategory = category;
+            items.addTabs.forEach((tab, tabIndex) => {
+                tab.bg.setFillStyle(categories[tabIndex] === activeCategory ? COLORS.primaryBlue : COLORS.card);
+            });
+            drawFacilityList();
+        });
+        items.addTabs.push(button);
+        container.add(button);
+    });
+    drawFacilityList();
     return container;
 }
 
@@ -789,7 +817,11 @@ export function openPopulationModal(scene, options = {}){
 }
 
 export function openResourceModal(scene, initialTab = 'miscs'){
-    let inventory = resData.getRes(GameData.saveData.storageID);
+    const getInventory = () => getOwnedInventory(
+        scene.scene.get('metaMap')?.mapDatas,
+        GameData.saveData.storageID
+    );
+    let inventory = getInventory();
     const tabs = ['all', 'weapons', 'foods', 'miscs'];
     let currentTab = tabs.includes(initialTab) ? initialTab : 'miscs';
     const getTabItems = () => {
@@ -879,22 +911,53 @@ export function openResourceModal(scene, initialTab = 'miscs'){
             const row = Math.floor(index / columns);
             const cell = scene.add.container(-290 + column * cellStep, -143 + row * cellStep);
             const box = scene.add.rectangle(0, 0, cellSize, cellSize, COLORS.card, 0.95).setStrokeStyle(1, COLORS.white);
+            const cellChildren = [box];
+            if (item.type === 'foods') {
+                const fresh = Number(item.freshDay);
+                const maxFresh = Number(item.maxFresh ?? GameData.items[item.tag]?.freshDay);
+                if (Number.isFinite(fresh) && Number.isFinite(maxFresh) && maxFresh > 0) {
+                    const ratio = Phaser.Math.Clamp(fresh / maxFresh, 0, 1);
+                    const barX = -50;
+                    const barTop = -50;
+                    const barWidth = 100;
+                    const barHeight = 100;
+                    const fillHeight = barHeight * ratio;
+                    const freshColor = ratio <= 0.25
+                        ? COLORS.progressRed
+                        : ratio <= 0.5
+                            ? COLORS.progressYellow
+                            : COLORS.progressGreen;
+                    const freshnessBar = scene.add.graphics();
+                    freshnessBar.fillStyle(COLORS.progressTrack, 0.25).fillRect(barX, barTop, barWidth, barHeight);
+                    if (fillHeight > 0) {
+                        freshnessBar.fillStyle(freshColor, 0.35).fillRect(
+                            barX,
+                            barTop + barHeight - fillHeight,
+                            barWidth,
+                            fillHeight
+                        );
+                    }
+                    cellChildren.push(freshnessBar);
+                }
+            }
             const icon = scene.add.text(0, -13, item.icon || fallbackIcons[item.tag] || '📦', {
                 fontFamily: 'Arial', fontSize: '38px', fill: CSS_COLORS.white
             }).setOrigin(0.5);
-            const name = scene.add.text(0, 29, LanguageData.getText(item.tag), {
-                fontFamily: 'Arial', fontSize: '11px', fill: CSS_COLORS.white
-            }).setOrigin(0.5);
-            const quantity = scene.add.text(47, 48, `${item.num ?? 0}`, {
+            const name = scene.add.text(0, 0, LanguageData.getText(item.tag), {
+                fontFamily: 'Arial', fontSize: '18px', fill: CSS_COLORS.white,
+                align: 'center', wordWrap: { width: 94, useAdvancedWrap: true }
+            }).setOrigin(0.5, 1).setPosition(0, 51)
+                .setStroke(CSS_COLORS.black, 3).setShadow(1, 1, CSS_COLORS.black, 4, false, true);
+            const quantity = scene.add.text(47, -47, `${item.num ?? 0}`, {
                 fontFamily: 'Arial', fontSize: '18px', fontStyle: 'bold', fill: CSS_COLORS.white
-            }).setOrigin(1, 1).setStroke(CSS_COLORS.black, 5);
-            cell.add([box, icon, name, quantity]);
+            }).setOrigin(1, 0).setStroke(CSS_COLORS.black, 5);
+            cell.add([...cellChildren, icon, name, quantity]);
             grid.add(cell);
         });
         updateScroll();
     };
     modal.refresh = () => {
-        inventory = resData.getRes(GameData.saveData.storageID);
+        inventory = getInventory();
         items = getTabItems();
         renderItems();
     };

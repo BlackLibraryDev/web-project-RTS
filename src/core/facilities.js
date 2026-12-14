@@ -154,9 +154,8 @@ const FACILITY_HANDLERS = {
 
     // 2. 자원 채취 시설: 매 턴 자원 생산
     resource(facil, storageID) {
-        const res = resData.getRes(storageID);
         const activeLabor = Number(facil.labor) || 0;
-        if (activeLabor <= 0 || !facil.resource) return;
+        if (activeLabor <= 0 || !facil.resource || (Number(facil.amount) || 0) <= 0) return [];
 
         // 예: 배치된 일꾼 1명당 기본 생산량만큼 채취 facil.outputPerLabor = null ? 
         const yieldAmount = (Number(facil.outputPerLabor) || 1) * activeLabor;
@@ -276,6 +275,7 @@ const FACILITY_HANDLERS = {
     },
     getOutputs(facil, storageID){
         if(facil.state !='active') return [];
+        if(facil.type === 'resource' && (Number(facil.amount) || 0) <= 0) return [];
         if(facil.output==null) return [];
         const array = [];
         for(let f = 0 ; f < facil.output.length ; f++){

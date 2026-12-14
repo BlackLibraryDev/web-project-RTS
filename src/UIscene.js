@@ -1,7 +1,7 @@
 // src/UIscene.js
 import { GameEvents } from './events.js';
 import { LanguageData } from './core/translate.js';
-import { GameData, resData, storageData } from './core/data.js';
+import { GameData, resData, storageData, getOwnedInventory } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
 import { openPopulationModal, openResourceModal, renderingPercentBar, renderSubModal } from './UIinfoModal.js';
@@ -9,6 +9,14 @@ import { makeDeciitonModal, makeTileDecisionModal } from './UIdecitionModal.js';
 import { COLORS, CSS_COLORS } from './core/theme.js';
 
 export const zoomRato = {ratio:0.001, min:0.5, max:2.5};
+const BASE_TILE_STORAGE_CAPACITY = 1000;
+const TILE_STATUS_BAR_X = 20;
+const TILE_STATUS_BAR_WIDTH = 260;
+const TILE_INFO_TABS = [
+    { id: 'info', label: 'Info' },
+    { id: 'facility', label: 'facility' },
+    { id: 'garrison', label: 'garrison' }
+];
 
 export default class UIScene extends Phaser.Scene {
     constructor() {
@@ -248,45 +256,78 @@ export default class UIScene extends Phaser.Scene {
         
 
         const titleTxt = this.add.text(startX+55,sY-12, 'title' ,fontStyle).setOrigin(0);
-        const bar = this.add.graphics();
-        const radTxt = this.add.text(startX+20, startY+60, 'Rad: ' , fontStyle).setOrigin(0).setFontSize(18);
+        const tabY = startY+87;
+        const contentY = startY+120;
+        const panelHeight = this.scale.height-200;
+        const infoContainer = this.add.container(startX, contentY);
+        const infoBg = this.add.rectangle(10, 10, 280, panelHeight, COLORS.modalSurface, 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
+        const radTxt = this.add.text(20, 18, 'Rad:', fontStyle).setOrigin(0).setFontSize(18);
+        const radBar = this.add.graphics();
+        const popTxt = this.add.text(20, 68, 'Pop:', fontStyle).setOrigin(0).setFontSize(18);
+        const popBar = this.add.graphics();
+        const storageTxt = this.add.text(20, 118, '저장 공간:', fontStyle).setOrigin(0).setFontSize(18);
+        const storageBar = this.add.graphics();
+        const facilitySummary = this.add.text(20, 175, '시설', {
+            ...fontStyle, fontSize: '18px', wordWrap: { width: 255, useAdvancedWrap: true }
+        }).setOrigin(0);
+        infoContainer.add([infoBg, radTxt, radBar, popTxt, popBar, storageTxt, storageBar, facilitySummary]);
 
-        const bar2 = this.add.graphics();
-        const popTxt = this.add.text(startX+20, startY+100, 'Pop: 5/4' , fontStyle).setOrigin(0).setFontSize(18);
-
-
-        const infoTxt =this.add.text(startX+20, this.scale.height/2-40, `storageID: `, fontStyle).setOrigin(0).setFontSize(18);
-
-        const facilityContainer = this.add.container(startX, startY+140);
-        const facilityBg = this.add.rectangle(10, 10, 280, this.scale.height-230, COLORS.modalSurface, 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
-        const facilityTxt = this.add.text(20, 15, LanguageData.getText('facility') ,fontStyle).setOrigin(0);
-
-        const facilitySlot = this.add.text(280,15, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right');
+        const facilityContainer = this.add.container(startX, contentY);
+        const facilityBg = this.add.rectangle(10, 10, 280, panelHeight, COLORS.modalSurface, 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
+        const facilityTxt = this.add.text(20, 15, LanguageData.getText('facility'), fontStyle).setOrigin(0);
+        const facilitySlot = this.add.text(280,15, 'slot 1/5', fontStyle).setOrigin(1,0).setAlign('right').setFontSize(16);
         const facilitySlotBar = this.add.graphics();
-            facilitySlotBar.fillStyle(COLORS.progressTrack, 1).fillRect(180, 47, 100, 8);
-
-        
-
+        facilitySlotBar.fillStyle(COLORS.progressTrack, 1).fillRect(180, 47, 100, 8);
         facilityContainer.add([facilityBg,facilityTxt,facilitySlot,facilitySlotBar]);
 
-        const garrisonContainer = this.add.container(startX,startY+450);
-        const garrisonBg = this.add.rectangle(10,0,280,200, COLORS.modalSurface, 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
-         const garrisonTxt = this.add.text(20, 10, LanguageData.getText('garrison') ,fontStyle).setOrigin(0);
+        const garrisonContainer = this.add.container(startX, contentY);
+        const garrisonBg = this.add.rectangle(10,10,280,panelHeight, COLORS.modalSurface, 0.7).setStrokeStyle(2,COLORS.white).setOrigin(0);
+        const garrisonTxt = this.add.text(20, 15, LanguageData.getText('garrison'), fontStyle).setOrigin(0);
         garrisonContainer.add([garrisonBg,garrisonTxt]);
 
-         const facilityList = [];
-         const garrisonList = [];
+        const tabButtons = [];
+        const tabGap = 5;
+        const tabWidth = (280 - tabGap * (TILE_INFO_TABS.length - 1)) / TILE_INFO_TABS.length;
+        const tabContainers = { info: infoContainer, facility: facilityContainer, garrison: garrisonContainer };
+        const setActiveTab = (tabId) => {
+            this.tileInfoContainer.items.activeTab = tabId;
+            Object.entries(tabContainers).forEach(([id, panel]) => panel.setVisible(id === tabId));
+            tabButtons.forEach((button, index) => {
+                button.bg.setFillStyle(TILE_INFO_TABS[index].id === tabId ? COLORS.primaryBlue : COLORS.card);
+            });
+        };
+        TILE_INFO_TABS.forEach((tab, index) => {
+            const label = tab.id === 'info' ? tab.label : LanguageData.getText(tab.label);
+            const button = this.makeButton(
+                startX + 10 + index * (tabWidth + tabGap) + tabWidth / 2,
+                tabY,
+                tabWidth,
+                34,
+                label,
+                { color: tab.id === 'info' ? COLORS.primaryBlue : COLORS.card }
+            );
+            button.nameTxt.setFontSize(15);
+            button.on('pointerdown', () => setActiveTab(tab.id));
+            tabButtons.push(button);
+        });
+
+        const facilityList = [];
+        const garrisonList = [];
         this.tileInfoContainer.items ={
             titleText :titleTxt,
-            bar:bar,
+            bar:radBar,
             radText:radTxt,
-
-            popBar:bar2,
+            popBar,
             popText:popTxt,
-            
-            infoText:infoTxt,
+            infoText:storageTxt,
+            storageBar,
+            facilitySummary,
             facilityList: facilityList,
             garrisonList: garrisonList,
+            tabButtons,
+            tabContainers,
+            setActiveTab,
+            activeTab: 'info',
             facilityContainer: facilityContainer,
             garrisonContainer: garrisonContainer,
             slotText:facilitySlot,
@@ -297,7 +338,8 @@ export default class UIScene extends Phaser.Scene {
             facilityText:facilityTxt,
             garrisonText:garrisonTxt
         }
-        this.tileInfoContainer.add([menuBg,facilityContainer, garrisonContainer,  tileImage,bgGraphics, returnButton,titleTxt, radTxt, popTxt, infoTxt ]);
+        this.tileInfoContainer.add([menuBg,infoContainer,facilityContainer,garrisonContainer,...tabButtons,tileImage,bgGraphics,returnButton,titleTxt]);
+        setActiveTab('info');
 
         this.tileInfoContainer.setVisible(false);//기본값 안보이게
     }
@@ -377,18 +419,16 @@ export default class UIScene extends Phaser.Scene {
          const items = this.tileInfoContainer.items;
 
         for(let i = 0; i<items.facilityList.length; i++){
-            this.tileInfoContainer.remove( items.facilityList[i], true);
+            items.facilityContainer.remove(items.facilityList[i], true);
             items.facilityList[i].destroy();
         }
         items.facilityList = [];
-        items.facilityContainer.setVisible(false);
 
         for(let i = 0; i<items.garrisonList.length; i++){
-            this.tileInfoContainer.remove( items.garrisonList[i], true);
+            items.garrisonContainer.remove(items.garrisonList[i], true);
             items.garrisonList[i].destroy();
         }
         items.garrisonList = [];
-        items.garrisonContainer.setVisible(false);
 
         //this.renderSubTileInfo(null,false);
     }
@@ -400,13 +440,11 @@ export default class UIScene extends Phaser.Scene {
         
         const height = 70;
        if(tileData.facility.length>=0){
-            items.facilityContainer.setVisible(true);
             for(let i= 0; i<tileData.facility.length ; i++){
 
                 const data = tileData.facility[i];
 
-                const container = this.make_tileInfoContainer(tileData.team, data, 
-                    items.facilityContainer.x +15 ,items.facilityContainer.y +i*70 +height);
+                const container = this.make_tileInfoContainer(tileData.team, data, 15, i*70 +height);
                  container.on('pointerdown', () => {
                     //서브항목 호출
                     
@@ -417,7 +455,7 @@ export default class UIScene extends Phaser.Scene {
                     this.renderResourceBar();
                 });
                 items.facilityList.push(container);
-                this.tileInfoContainer.add(container);
+                items.facilityContainer.add(container);
             
             }
 
@@ -454,7 +492,6 @@ export default class UIScene extends Phaser.Scene {
                             return;
                         }
                         tileData.team = 1;
-                        resData.mergeRes(GameData.saveData.storageID, tileData.storageID, true);
                         tileData.storageID = GameData.saveData.storageID;
                         GameData.saveData.fuel -= path.length;
                         metaMap.renderHexTile(tileData.r, tileData.q);
@@ -514,7 +551,7 @@ export default class UIScene extends Phaser.Scene {
             else{
                 if (usedSlots < maxSlots) {
                     const addFacilityBt = this.make_tileInfoContainer(tileData.team, obj,
-                    items.facilityContainer.x+15, items.facilityContainer.y + tileData.facility.length*70 + height,
+                    15, tileData.facility.length*70 + height,
                     color);
                     addFacilityBt.on('pointerdown', () => {
                         if(tileData.team==1){
@@ -526,7 +563,7 @@ export default class UIScene extends Phaser.Scene {
                         }
                     });
                     items.facilityList.push(addFacilityBt);
-                    this.tileInfoContainer.add(addFacilityBt);
+                    items.facilityContainer.add(addFacilityBt);
                 }
             }
                 
@@ -535,24 +572,29 @@ export default class UIScene extends Phaser.Scene {
             
         }
         if(tileData.garrison.length>=0){
-            return;
-            items.garrisonContainer.setVisible(true);
+            if(tileData.garrison.length === 0){
+                const emptyText = this.add.text(20, 58, '주둔군 없음', {
+                    fontFamily: 'Arial', fontSize: '18px', fill: CSS_COLORS.white
+                }).setOrigin(0);
+                items.garrisonList.push(emptyText);
+                items.garrisonContainer.add(emptyText);
+            }
             for(let i= 0; i<tileData.garrison.length ; i++){
 
                 const data = tileData.garrison[i];
 
-                const container = this.make_tileInfoContainer(tileData.team, data, items.garrisonContainer.x +15 ,items.garrisonContainer.y +i*70 +45);
+                const container = this.make_tileInfoContainer(tileData.team, data, 15, i*70 +55);
                 
                 items.garrisonList.push(container);
-                this.tileInfoContainer.add(container);
+                items.garrisonContainer.add(container);
             
             }
             if(tileData.team==1){
                  const addGarrisonBt = this.make_tileInfoContainer(tileData.team, {tag:'add Garrison', type:'' ,add:'garrison'}, 
-                    items.garrisonContainer.x+15, items.garrisonContainer.y + tileData.garrison.length*70 +45,
+                    15, tileData.garrison.length*70 +55,
                     COLORS.garrisonGreen);
                 items.garrisonList.push(addGarrisonBt);
-                this.tileInfoContainer.add(addGarrisonBt);
+                items.garrisonContainer.add(addGarrisonBt);
             }
 
         }
@@ -571,6 +613,7 @@ export default class UIScene extends Phaser.Scene {
         if(!this.tileInfoContainer) return
         
         this.tileInfoContainer.setVisible(true);
+        const isNewTile = !this.tileData || this.tileData.q !== tileData.q || this.tileData.r !== tileData.r;
         if(this.tileData!=null ){
             if(this.tileData.q == tileData.q  && this.tileData.r == tileData.r){
 
@@ -583,21 +626,26 @@ export default class UIScene extends Phaser.Scene {
         const metaMap = this.scene.get('metaMap');
         metaMap.tileMap.get(`${tileData.q},${tileData.r}`)?.updateFacilitySlots(tileData.facility);
         const items = this.tileInfoContainer.items;
+        if(isNewTile) items.setActiveTab('info');
         //디버그
         //console.log(tileData.res);
-        if(tileData.rad>0){
-            const maxRad = 10;
-
-            items.bar.clear();
-             const bardata = renderingPercentBar(this, 
-                {amount:tileData.rad, maxAmount:maxRad, startX:items.startX+10, startY:items.startY+80, width:280, height:10, 
-                    halfColor:COLORS.progressOver});
-            items.bar = bardata.bar;
-            this.tileInfoContainer.add(items.bar);
-            items.radText.setText( `Rad: ${tileData.rad}/${maxRad}(${ Math.ceil(bardata.percentage*1000)/10 }%)`)
-            
-        
-        }
+        const drawStatusBar = (bar, y, amount, maxAmount, fillColor = COLORS.progressGreenLegacy) => {
+            const ratio = maxAmount > 0 ? amount / maxAmount : 0;
+            bar.clear();
+            bar.fillStyle(COLORS.progressTrack, 1).fillRect(TILE_STATUS_BAR_X, y, TILE_STATUS_BAR_WIDTH, 10);
+            if (ratio > 0) {
+                bar.fillStyle(fillColor, 1).fillRect(
+                    TILE_STATUS_BAR_X,
+                    y,
+                    TILE_STATUS_BAR_WIDTH * Math.min(Math.max(ratio, 0), 1),
+                    10
+                );
+            }
+            return ratio;
+        };
+        const maxRad = 10;
+        const radRatio = drawStatusBar(items.bar, 43, Number(tileData.rad) || 0, maxRad, COLORS.progressOver);
+        items.radText.setText(`오염도: ${tileData.rad}/${maxRad} (${Math.ceil(radRatio * 100)}%)`);
 
 
         if(tileData.explored && tileData.tag != 'empty'){
@@ -614,20 +662,22 @@ export default class UIScene extends Phaser.Scene {
             const nonHouse = men - house;
             items.popBar.clear();
 
-            const bardata = renderingPercentBar(this, 
-                {amount:men, maxAmount:house, startX:items.startX+10, startY:items.startY+125, width:280, height:10});
-
-            items.popBar = bardata.bar;
-            this.tileInfoContainer.add(items.popBar);
+            const populationRatio = drawStatusBar(
+                items.popBar,
+                93,
+                men,
+                house,
+                house > 0 && men > house ? COLORS.teamRed : COLORS.progressGreenLegacy
+            );
 
            
             if(nonHouse>0){
-                items.popText.setText(`${nonHouse} members need house `);
+                items.popText.setText(`인구: ${men}명 · 주거 ${house}명 · 노숙 ${nonHouse}명`);
             }else if(men<=0){
-                items.popText.setText(`There are no mans in this tile`);
+                items.popText.setText('인구: 0명 · 주거 0명');
             }
             else{
-                items.popText.setText(`pop: ${men}/${house} `);
+                items.popText.setText(`인구: ${men}명 · 주거 ${house}명 (${Math.ceil(populationRatio * 100)}%)`);
             }
             
             
@@ -640,17 +690,45 @@ export default class UIScene extends Phaser.Scene {
             items.slotText.setText(`slot: ${num}/${maxNum}`)
             const slotRatio = maxNum > 0 ? Phaser.Math.Clamp(num / maxNum, 0, 1) : 0;
             items.slotBar.clear();
-            items.slotBar.fillStyle(COLORS.progressTrack, 1).fillRect(180, 47, 100, 8);
+            items.slotBar.fillStyle(COLORS.progressTrack, 1).fillRect(180, 35, 100, 8);
             if (slotRatio > 0) {
                 items.slotBar.fillStyle(num > maxNum ? COLORS.teamRed : COLORS.progressGreenLegacy, 1)
-                    .fillRect(180, 47, 100 * slotRatio, 8);
+                    .fillRect(180, 35, 100 * slotRatio, 8);
             }
+            const tileInventory = tileData.res ?? { foods: [], weapons: [], miscs: [] };
+            const storedAmount = ['foods', 'weapons', 'miscs'].reduce((total, type) =>
+                total + (tileInventory[type] ?? []).reduce((sum, item) => sum + Math.max(0, Number(item.num) || 0), 0), 0);
+            const storageCapacity = BASE_TILE_STORAGE_CAPACITY + tileData.facility.reduce((total, facility) => {
+                if (facility.state !== 'active') return total;
+                const capacity = facility.type === 'storage'
+                    ? Number(facility.storageCapacity ?? facility.maxAmount) || 0
+                    : Number(facility.storageCapacity) || 0;
+                return total + capacity;
+            }, 0);
+            const storageRatio = storageCapacity > 0 ? storedAmount / storageCapacity : 0;
+            items.infoText.setText(`저장 공간: ${storedAmount}/${storageCapacity}`);
+            const storageColor = storageRatio > 1 ? COLORS.teamRed : storageRatio >= 0.75 ? COLORS.progressYellow : COLORS.progressGreenLegacy;
+            drawStatusBar(items.storageBar, 143, storedAmount, storageCapacity, storageColor);
+
+            const buildingCount = tileData.facility.filter((facility) => facility.state === 'building').length;
+            const activeCount = tileData.facility.filter((facility) => facility.state === 'active').length;
+            const usedSlots = tileData.facility.reduce((total, facility) => total + (Number(facility.slot) || 0), 0);
+            const facilityNames = [...new Set(tileData.facility.map((facility) => LanguageData.getText(facility.tag)))];
+            const facilityPreview = facilityNames.length ? facilityNames.slice(0, 4).join(', ') : '없음';
+            const moreCount = Math.max(0, facilityNames.length - 4);
+            items.facilitySummary.setText(
+                `시설: ${tileData.facility.length}개 · 가동 ${activeCount} · 건설 ${buildingCount}\n슬롯: ${usedSlots}/${Number(tileData.slot) || 0}\n${facilityPreview}${moreCount ? ` 외 ${moreCount}종` : ''}`
+            );
         }else{
             //미탐험지역
             this.captureButton.setVisible(false)
             items.titleText.setText(`미탐험지역`)
             items.facilityText.setText( `${LanguageData.getText('facility')} `  );
             items.infoText.setText('');
+            items.facilitySummary.setText('');
+            drawStatusBar(items.bar, 43, 0, maxRad);
+            drawStatusBar(items.popBar, 93, 0, 0);
+            drawStatusBar(items.storageBar, 143, 0, 0);
             this.clearTileInfoList();
         }
         
@@ -661,20 +739,21 @@ export default class UIScene extends Phaser.Scene {
         //ctn.manPowerText.setText( `${manpower.adult}/${manpower.house}`);
 
         const data = resData.getRes( GameData.saveData.storageID);
+        const inventory = getOwnedInventory(this.scene.get('metaMap')?.mapDatas, GameData.saveData.storageID);
         const count = {fresh:0, perm:0, house:0, labor:0, misc:0, weapon:0, ammo:0}
         // console.log(res[1])
    
-        for(let i = 0 ; i<data.foods.length ;i++){
-            const food = data.foods[i];
+        for(let i = 0 ; i<inventory.foods.length ;i++){
+            const food = inventory.foods[i];
             count[food.fresh]+=food.num;
         }
 
-        for(let i = 0 ; i<data.miscs.length ;i++){
-            const item= data.miscs[i];
+        for(let i = 0 ; i<inventory.miscs.length ;i++){
+            const item= inventory.miscs[i];
             count.misc +=item.num;
         }
-        for(let i = 0 ; i<data.weapons.length ;i++){
-            const item= data.weapons[i];
+        for(let i = 0 ; i<inventory.weapons.length ;i++){
+            const item= inventory.weapons[i];
             count[item.type]+=item.num;
         }
         

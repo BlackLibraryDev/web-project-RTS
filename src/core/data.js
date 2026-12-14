@@ -52,8 +52,8 @@ export const GameData = {
             ammos:[],
             foods:[],
             miscs:[],
-            foodRestric:3,
-            waterRestric:3,
+            foodRestric:5,
+            waterRestric:5,
             storageID:'',
         }
         
@@ -80,6 +80,33 @@ export const res0 = {
 }
 // 실제 세이브 파일(JSON)에 저장될 순수 데이터 객체
 export const storageData = {};
+
+const createInventory = () => ({ foods: [], weapons: [], miscs: [] });
+
+function getInventoryTarget(owner) {
+    if (owner && typeof owner === 'object') {
+        owner.res ??= createInventory();
+        owner.res.foods ??= [];
+        owner.res.weapons ??= [];
+        owner.res.miscs ??= [];
+        return owner.res;
+    }
+    return null;
+}
+
+export function getOwnedInventory(mapDatas, storageID) {
+    const inventory = createInventory();
+    if (!Array.isArray(mapDatas)) return inventory;
+    for (const row of mapDatas) {
+        for (const tile of row ?? []) {
+            if (!tile || tile.storageID !== storageID || !tile.res) continue;
+            for (const type of Object.keys(inventory)) {
+                for (const item of tile.res[type] ?? []) pushItems(inventory[type], item);
+            }
+        }
+    }
+    return inventory;
+}
 
 export function sumResObjects(resA = {}, resB = {}) {
     const result = {
@@ -221,9 +248,6 @@ export const resData = {
                 houses:[],
                 pop:[],
                 homeless:[],
-                miscs:[],
-                foods:[],
-                weapons:[],
 
             };
         }
@@ -239,7 +263,7 @@ export const resData = {
 
     // 2. 식량 추가 (앞서 만드신 freshDay 구분 pushItems 연동)
     addFoods(storageID, item) {
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
         if (target) {
             pushItems(target.foods, item);
         }
@@ -247,14 +271,14 @@ export const resData = {
 
     // 3. 일반 아이템/기타 자원 추가
     addMiscs(storageID, item) {
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
         if (target) {
             pushItems(target.miscs, item);
         }
     },
     // 4. 무기/탄약 추가
     addWeapons(storageID, item) {
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
         if (target) {
             pushItems(target.weapons, item);
         }
@@ -272,14 +296,14 @@ export const resData = {
             this.addWeapons(storageID, item);
             return;
         }
-        const target = this.getRes(storageID)[type];
+        const target = getInventoryTarget(storageID)?.[type];
         if(target) target += item;
 
     },
 
     // 4. 특정 storageID의 전체 아이템 목록 조회
     getItems(storageID) {
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
         return {
             foods: target.foods,
             miscs: target.miscs
@@ -293,7 +317,7 @@ export const resData = {
      */
     hasRes(storageID, costs) {
         if (!costs) return true;
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
         if (!target) return false;
 
         for (const [key, need] of Object.entries(costs)) {
@@ -326,7 +350,7 @@ export const resData = {
     hasAnyTypes(storageID, subType, n=1){
         const reqCount = Number(n) || 0;
         if (reqCount <= 0) return true;
-         const target = this.getRes(storageID);
+         const target = getInventoryTarget(storageID);
         if (!target || !Array.isArray(target.foods)) return false;
         target.foods.sort((a, b) => (a.freshDay ?? Infinity) - (b.freshDay ?? Infinity));
         let totalAvailable = 0;
@@ -348,7 +372,7 @@ export const resData = {
     consumeAnyTypes(storageID, subType, n=1){
         const reqCount = Number(n) || 0;
         if (reqCount <= 0) return;
-         const target = this.getRes(storageID);
+         const target = getInventoryTarget(storageID);
         if (!target || !Array.isArray(target.foods)) return;
         target.foods.sort((a, b) => (a.freshDay ?? Infinity) - (b.freshDay ?? Infinity));
          let totalAvailable = 0;
@@ -397,7 +421,7 @@ export const resData = {
         const reqCount = Number(n) || 0;
         if (reqCount <= 0) return true;
 
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
         if (!target || !Array.isArray(target.foods)) return false;
 
         let totalAvailable = 0;
@@ -430,7 +454,7 @@ export const resData = {
         const reqAmount = Number(amount) || 0;
         if (reqAmount <= 0) return true;
 
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
         if (!target || !Array.isArray(target.foods)) return false;
 
         // 1. 먹을 수 있는 식량 필터링 및 전체 보유 수량 사전 계산
@@ -489,7 +513,7 @@ export const resData = {
         }
 
         if (!costs) return true;
-        const target = this.getRes(storageID);
+        const target = getInventoryTarget(storageID);
 
         // 2. 검증 완료 후 일괄 차감 실행
         for (const [key, need] of Object.entries(costs)) {
@@ -641,6 +665,7 @@ export function createTileData(key , r, q ){
     data.explored = GameOptions.config.debugMode;
     data.team = 0;
     data.storageID = 'storageID_' + Math.random().toString(36).substring(2, 10);
+    data.res = createInventory();
     data.pop = [];
 
 
@@ -667,6 +692,9 @@ export function createTileData(key , r, q ){
 
     if(key=='redwood' || key=='mountain'){
         facilityList.push( createFacilityData( 'redwood') );
+        facilityList.push( createFacilityData( 'redwood') );
+        if(Math.random()< 0.4)  facilityList.push( createFacilityData('redwood' ) );
+        if(Math.random()< 0.4)  facilityList.push( createFacilityData('redwood' ) );
 
     }
     if(key=='water'){
@@ -688,9 +716,10 @@ export function getItem(tag, num , option={}){
         return null;
     }
     const item = { ...template };
-    item.num = Phaser.Math.Clamp( num,1,100);
+    item.num = Math.max(1, Number(num) || 1);
 
     if(item.freshDay!=null){
+        item.maxFresh = Number(item.maxFresh ?? item.freshDay);
         if(item.freshDay>20){
             item.fresh='perm';
         }else{

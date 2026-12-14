@@ -91,6 +91,12 @@ export function calculateResourceData(scene, isTurnEnd=false){
             const workers = mapdata.pop ?? [];
             for(let i = 0; i < facility.length ; i++){
                 const facil = facility[i];
+
+                if (facil.type === 'resource' && (Number(facil.amount) || 0) <= 0) {
+                    facility.splice(i, 1);
+                    i--;
+                    continue;
+                }
                 
                 facil.radDebuf = (10-mapdata.rad)/10;
 
@@ -182,7 +188,7 @@ export function calculateResourceData(scene, isTurnEnd=false){
 
                 for(let i = 0; i < facility.length ; i++){
                     const facil = facility[i];
-                    processFacilityTurn(facil, mapdata.storageID );
+                    processFacilityTurn(facil, mapdata);
 
                     //console.log(outputs)
                     
@@ -219,8 +225,9 @@ export function calculateResourceData(scene, isTurnEnd=false){
                     if(facil.state =='active' && facil.amount<=0){
 
                         if(facil.type =='resource'){
-                           // facil.state = 'demolition';
-                            //자원 소진 시 삭제하기
+                            facility.splice(i, 1);
+                            i--;
+                            continue;
                         }
 
                         if(facil.tag == 'radCleaner'){
@@ -290,16 +297,16 @@ export function calculateResourceData(scene, isTurnEnd=false){
                             if(person.hunger>=0 ){
                                 
                                 if(team ==1 ){
-                                    if( resData.hasAnyFoods(mapdata.storageID, 1) ){
+                                    if( resData.hasAnyFoods(mapdata, 1) ){
                                         //
                                         //음식섭취
                                         if(person.hunger<5 && person.hunger< data.foodRestric){
                                             person.hunger++;
                                         }
-                                        resData.consumeFoods(mapdata.storageID, 1 );
+                                        resData.consumeFoods(mapdata, 1 );
                                         //if(team ==1)  delta.food--;
                                     }else{
-                                        if(person.hunger>0) person.hunger--;
+                                        if(person.hunger>0) person.hunger-= 0.5;
                                     
                                     }
  
@@ -320,12 +327,25 @@ export function calculateResourceData(scene, isTurnEnd=false){
                         facil.amount = facil.pop.length;
                     }
                 }
-                for(let n =0 ; n< mapdata.pop.length ; n++){
-                    const person = mapdata.pop[n];
-                    if(person.hunger<=0 && person.happy <=0){
-                        if(team==1)  console.warn(`${person.tag}(${person.age})가 굶주림으로 사망했습니다/탈주했습니다` );
-                        mapdata.pop.splice(n,1);
-                        n--;
+                const escapedPeople = mapdata.pop.filter((person) =>
+                    Number(person.hunger) <= 0
+                    || Number(person.thirst) <= 0
+                    || Number(person.happy) <= 0
+                );
+                if (escapedPeople.length > 0) {
+                    const escapedSet = new Set(escapedPeople);
+                    for (const person of escapedPeople) {
+                        if (team === 1) console.warn(`${person.tag}(${person.age})가 상태 악화로 탈주했습니다`);
+                    }
+                    mapdata.pop = mapdata.pop.filter((person) => !escapedSet.has(person));
+                    for (const house of facility) {
+                        if (house.type !== 'house' || !Array.isArray(house.pop)) continue;
+                        house.pop = house.pop.filter((person) => !escapedSet.has(person));
+                        house.amount = house.pop.length;
+                    }
+                    const ownerStats = resData.getRes(mapdata.storageID);
+                    if (Array.isArray(ownerStats?.pop)) {
+                        ownerStats.pop = ownerStats.pop.filter((person) => !escapedSet.has(person));
                     }
                 }
                 //아이템 신선도 감소
@@ -333,7 +353,22 @@ export function calculateResourceData(scene, isTurnEnd=false){
                 
             }
         }
-        resData.foodSpoiled();
+        for (const row of scene.mapDatas) {
+            for (const tile of row ?? []) {
+                const foods = tile?.res?.foods;
+                if (!Array.isArray(foods)) continue;
+                for (let i = foods.length - 1; i >= 0; i--) {
+                    if (foods[i].freshDay != null) foods[i].freshDay--;
+                    if (foods[i].freshDay < 0) foods[i].num = 0;
+                    if ((Number(foods[i].num) || 0) <= 0) foods.splice(i, 1);
+                }
+                for (const type of ['miscs', 'weapons']) {
+                    for (let i = (tile.res[type] ?? []).length - 1; i >= 0; i--) {
+                        if ((Number(tile.res[type][i].num) || 0) <= 0) tile.res[type].splice(i, 1);
+                    }
+                }
+            }
+        }
     //console.table(res[1].foods);
 
         //턴 종료

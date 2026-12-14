@@ -78,11 +78,10 @@ export default class metaMap extends Phaser.Scene {
         for(let i = 0; i<this.playerTile.garrison.length ; i++){
             this.playerTile.garrison[i].team = 1;
         }
-        const playerID = GameData.saveData.storageID;
-        resData.addFoods( playerID, [getItem('mouse',10), getItem('wheat',500)]);
-        resData.addMiscs( playerID, [getItem('misc',100), getItem('scrapIron',50), getItem('wood',50) ]);
-        resData.addWeapons( playerID, [getItem('akm',4), getItem('scar',4), getItem('ammo762',120) ] );
-        resData.getRes(playerID).pop = addMenpower( 4);
+        resData.addFoods(this.playerTile, [getItem('mouse',10), getItem('wheat',500)]);
+        resData.addMiscs(this.playerTile, [getItem('misc',100), getItem('scrapIron',50), getItem('wood',50) ]);
+        resData.addWeapons(this.playerTile, [getItem('akm',4), getItem('scar',4), getItem('ammo762',120) ] );
+        resData.getRes(GameData.saveData.storageID).pop = addMenpower(4);
         this.centerCameraOnTile(this.startingPoint.r, this.startingPoint.q);
         //uiScene.setTileInfo(this.mapDatas[this.startingPoint.r][this.startingPoint.q])
         

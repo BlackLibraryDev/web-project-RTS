@@ -5,7 +5,7 @@ import { COLORS, CSS_COLORS } from "./core/theme.js";
 export const HEX_SIZE = 72; // 타일 반지름(px)
 export const FACILITY_ICON_TEXTURES = {};
 export const FACILITY_ICON_EMOJIS = {
-    redwood: '🌲', water: '💧', junkMine: '⛏️', well: '🚰', carScrap: '🚗',
+    redwood: '🌲', water: '💧', junkMine: '🗑️', well: '🚰', carScrap: '🚗',
     gasStation: '⛽', apartment: '🏢', boardingHouse: '🏠', baseCamp: '🏕️',
     mouseFarm: '🐭', fishBay: '🎣', yard: '🌾', huntingR: '🏹', waterPump: '🚰',
     radCleaner: '☢️', smith: '⚒️', zoo: '🦓', smallFarm: '🌱', bucher: '🥩'
@@ -23,7 +23,7 @@ function ensureEmptyFacilityTexture(scene){
 export const TERRAIN_TYPES = {
     FOG: {id:-1, tag:'fog',  slot:0, color:COLORS.terrainFog, moveCost:1, isWalkable: true},
     EMPTY: { id: 0,tag:'empty',  slot:0, color: COLORS.terrainEmpty, moveCost: 1 ,isWalkable: false},
-    WATER: { id: 1,tag:'water',  slot:1, color: COLORS.terrainWater, moveCost: 2 ,isWalkable: false},
+    WATER: { id: 1,tag:'water',  slot:6, color: COLORS.terrainWater, moveCost: 2 ,isWalkable: false},
     REDWOOD: { id: 2,tag:'redwood',  slot:6, color: COLORS.terrainRedwood, moveCost: 2 ,isWalkable: true},
     FIELD: { id: 3,tag: 'field', slot:6, color: COLORS.terrainField, moveCost: 1 ,isWalkable: true},
     MOUNTAIN: { id: 4,tag:'mountain',  slot:4,  color: COLORS.terrainMountain, moveCost: 5 ,isWalkable: true},
