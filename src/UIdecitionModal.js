@@ -78,7 +78,7 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
 
     let confirm_add = null;
     if(type == 'capture' || type == 'garrison'){
-        confirm_add = makeCaptureModal(scene, container, options);
+        confirm_add = makeCaptureModal(scene, container, options, type === 'capture');
     }
         
     const confirmSelection = ()=>{
@@ -111,14 +111,23 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
 }
 export const SQUAD_CAPACITY = 4;
 
-function makeCaptureModal(scene, container, options) {
+function makeCaptureModal(scene, container, options, selectSquads) {
     const map = scene.scene.get('metaMap');
     const people = [];
     for (const row of map.mapDatas) {
         for (const tile of row) {
             if (tile.team !== 1) continue;
             if (options.sourceTile && tile !== options.sourceTile) continue;
-            for (const person of tile.pop ?? []) people.push({ person, sourceTile: tile });
+            if (selectSquads) {
+                for (const squad of tile.garrison ?? []) {
+                    const unit = map.units.find((candidate) => candidate.unitData === squad);
+                    if (squad.type === 'squad' && squad.team === 1 && unit && !unit.isMoving && !squad.captureTarget) {
+                        people.push({ squad, sourceTile: tile });
+                    }
+                }
+            } else {
+                for (const person of tile.pop ?? []) people.push({ person, sourceTile: tile });
+            }
         }
     }
 
@@ -131,20 +140,28 @@ function makeCaptureModal(scene, container, options) {
     const count = scene.add.text(-290, -57, '', style);
     const rows = scene.add.container(0, 0);
     const pageText = scene.add.text(0, 169, '', style).setOrigin(0.5);
+    const costText = options.getDispatchCost ? scene.add.text(0, 194, '', { ...style, fontSize: '16px' }).setOrigin(0.5) : null;
     const previous = scene.makeButton(-110, 169, 42, 32, '‹');
     const next = scene.makeButton(110, 169, 42, 32, '›');
     panel.add([count, rows, pageText, previous, next]);
+    if (costText) panel.add(costText);
     container.add(panel);
 
     function refresh() {
         const populationLabel = options.sourceTile ? '현재 타일 인구 ' : '소유 타일 인구 ';
-        count.setText('분대 인원 ' + selected.size + '/' + SQUAD_CAPACITY + '  ·  ' + populationLabel + people.length + '명');
+        count.setText(selectSquads
+            ? '선택 분대 ' + selected.size + '개  ·  파견 가능 ' + people.length + '개'
+            : '분대 인원 ' + selected.size + '/' + SQUAD_CAPACITY + '  ·  ' + populationLabel + people.length + '명');
         pageText.setText((page + 1) + ' / ' + pageCount);
+        if (costText) {
+            const cost = options.getDispatchCost([...selected]);
+            costText.setText(cost == null ? '파견 경로 없음' : '필요 연료 ' + cost);
+        }
         previous.setAlpha(page > 0 ? 1 : 0.35);
         next.setAlpha(page + 1 < pageCount ? 1 : 0.35);
         rows.removeAll(true);
         if (!people.length) {
-            rows.add(scene.add.text(0, 30, '배정할 인구가 없습니다.', style).setOrigin(0.5));
+            rows.add(scene.add.text(0, 30, selectSquads ? '파견할 분대가 없습니다.' : '배정할 인구가 없습니다.', style).setOrigin(0.5));
             return;
         }
         people.slice(page * pageSize, (page + 1) * pageSize).forEach((entry, index) => {
@@ -156,11 +173,13 @@ function makeCaptureModal(scene, container, options) {
                 .setInteractive({ useHandCursor: true });
             bg.on('pointerdown', () => {
                 if (selected.has(entry)) selected.delete(entry);
-                else if (selected.size < SQUAD_CAPACITY) selected.add(entry);
+                else if (selectSquads || selected.size < SQUAD_CAPACITY) selected.add(entry);
                 refresh();
             });
-            const label = scene.add.text(-280, y + 5,
-                (active ? '✓' : '□') + '  ' + (entry.person.tag ?? '') + '  ·  ' + (entry.person.age ?? '?') + '세', style);
+            const description = selectSquads
+                ? (entry.squad.name ?? '분대') + '  ·  ' + (entry.squad.members?.length ?? 0) + '/' + SQUAD_CAPACITY + '명'
+                : (entry.person.tag ?? '') + '  ·  ' + (entry.person.age ?? '?') + '세';
+            const label = scene.add.text(-280, y + 5, (active ? '✓' : '□') + '  ' + description, style);
             const location = scene.add.text(278, y + 5,
                 '(' + entry.sourceTile.q + ', ' + entry.sourceTile.r + ')', style).setOrigin(1, 0);
             rows.add([bg, label, location]);

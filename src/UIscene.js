@@ -501,41 +501,60 @@ export default class UIScene extends Phaser.Scene {
                  this.captureButton.bg.setFillStyle( color )
                  this.captureButton.off('pointerdown');
                  this.captureButton.on('pointerdown', ()=>{
-                    const path = metaMap.calculatePath(tileData.q, tileData.r, true);
                     const confirm2 = ()=>{ };
                     const confirm1 = (selection)=>{
-                        if(path.length ==0){
-                            this.captureButton.setVisible(false);
-                            console.warn('no path');
-                            return false;
-                        }else if(GameData.saveData.fuel < path.length){
-                            this.captureButton.setVisible(false);
-                            console.warn('no fuel');
+                        if (tileData.team !== 0 || metaMap.units.some(({ unitData }) =>
+                            unitData.captureTarget?.q === tileData.q && unitData.captureTarget?.r === tileData.r)) {
+                            console.warn('이미 점령되었거나 분대가 파견 중입니다.');
                             return false;
                         }
-                        const members = detachSquadMembers(selection);
-                        if (!members) {
-                            console.warn('분대 인원을 다시 선택해주세요.');
+                        const dispatches = [];
+                        const squads = new Set();
+                        for (const { sourceTile: source, squad } of selection ?? []) {
+                            const unit = metaMap.units.find((candidate) => candidate.unitData === squad);
+                            if (squads.has(squad) || source.team !== 1 || !source.garrison?.includes(squad) ||
+                                squad.type !== 'squad' || squad.team !== 1 || squad.captureTarget || !unit || unit.isMoving) return false;
+                            squads.add(squad);
+                            const route = metaMap.findDispatchPath(source, tileData);
+                            if (route.length < 2) {
+                                console.warn('파견 경로가 없습니다.');
+                                return false;
+                            }
+                            dispatches.push({ source, unit, route });
+                        }
+                        if (!dispatches.length) return false;
+                        const fuelCost = dispatches.reduce((total, { route }) => total + Math.max(0, route.length - 1), 0);
+                        if (GameData.saveData.fuel < fuelCost) {
+                            console.warn('연료가 부족합니다.');
                             return false;
                         }
-                        tileData.team = 1;
-                        tileData.storageID = GameData.saveData.storageID;
-                        GameData.saveData.fuel -= path.length;
-                        tileData.pop ??= [];
-                        tileData.pop.push(...members);
-                        metaMap.renderHexTile(tileData.r, tileData.q);
-                        metaMap.hexTileFogVisible(tileData.r, tileData.q);
+                        GameData.saveData.fuel -= fuelCost;
+                        for (const dispatch of dispatches) {
+                            metaMap.dispatchCaptureSquad(dispatch.source, tileData, dispatch.unit, dispatch.route, () => {
+                                this.calculateData();
+                                this.forceUpdateTileInfo();
+                                this.renderResourceBar();
+                            });
+                        }
                         this.calculateData();
                         this.forceUpdateTileInfo();
                         this.renderResourceBar();
 
                         this.turnEnd();
                     };
-                    const message = `배치할 분대원을 선택하세요.  ·  연료 ${path.length}`;
+                    const message = '파견할 기존 분대를 여러 개 선택하세요.';
                     makeDeciitonModal(this, 'capture', {
                         titleMessage: LanguageData.getText('txt_capture'),
                         infoMessage: message,
-                        pathLength: path.length
+                        getDispatchCost: (selection) => {
+                            let cost = 0;
+                            for (const { sourceTile } of selection) {
+                                const route = metaMap.findDispatchPath(sourceTile, tileData);
+                                if (route.length < 2) return null;
+                                cost += Math.max(0, route.length - 1);
+                            }
+                            return cost;
+                        }
                     }, confirm1, confirm2);
                 })
             }
@@ -630,7 +649,22 @@ export default class UIScene extends Phaser.Scene {
             }
             if (tileData.team === 1) {
                 const metaMap = this.scene.get('metaMap');
-                const y = tileData.garrison.length ? 85 + tileData.garrison.length * 70 : 105;
+                const selectedSquad = tileData.garrison.find((entry) =>
+                    entry.type === 'squad' && entry.team === 1 && metaMap.selectedUnit?.unitData === entry
+                );
+                let y = tileData.garrison.length ? 85 + tileData.garrison.length * 70 : 105;
+                if (selectedSquad) {
+                    const disbandButton = this.makeButton(150, y, 240, 40, '소집 해체', { color: COLORS.modalSurface });
+                    disbandButton.on('pointerdown', () => {
+                        if (!metaMap.disbandSquad(tileData, selectedSquad)) return;
+                        this.calculateData();
+                        this.forceUpdateTileInfo();
+                        this.renderResourceBar();
+                    });
+                    items.garrisonList.push(disbandButton);
+                    items.garrisonContainer.add(disbandButton);
+                    y += 45;
+                }
                 const addButton = this.makeButton(150, y, 240, 40, '주둔군 추가', { color: COLORS.primaryBlue });
                 addButton.on('pointerdown', () => {
                     makeDeciitonModal(this, 'garrison', {

@@ -170,7 +170,7 @@ export default class metaMap extends Phaser.Scene {
                     
                     this.doubleClickTimer = null;
                     const unit = this.selectedUnit;
-                    if (!unit?.isPlayerControlled()) return;
+                    if (!unit?.isPlayerControlled() || unit.unitData.captureTarget) return;
 
                     const startQ = unit.q;
                     const startR = unit.r;
@@ -290,6 +290,7 @@ export default class metaMap extends Phaser.Scene {
             for (const tile of row) {
                 tile.garrison ??= [];
                 const local = tile.garrison.find((entry) => entry.localGarrison);
+                if (tile.localGarrisonDisbanded && !local) continue;
                 const members = (tile.pop ?? []).slice(0, 4);
                 if (!members.length) {
                     if (!local) continue;
@@ -321,6 +322,14 @@ export default class metaMap extends Phaser.Scene {
         const target = this.mapDatas[destination.r]?.[destination.q];
         if (!source || !target || source === target) return;
         const entry = unit.unitData;
+        this.mobilizeLocalSquad(source, entry);
+        const index = source.garrison?.indexOf(entry) ?? -1;
+        if (index >= 0) source.garrison.splice(index, 1);
+        target.garrison ??= [];
+        if (!target.garrison.includes(entry)) target.garrison.push(entry);
+    }
+
+    mobilizeLocalSquad(source, entry){
         if (entry.localGarrison) {
             for (const person of entry.members ?? []) {
                 const residentIndex = source.pop?.indexOf(person) ?? -1;
@@ -338,14 +347,64 @@ export default class metaMap extends Phaser.Scene {
             }
             entry.localGarrison = false;
         }
-        const index = source.garrison?.indexOf(entry) ?? -1;
-        if (index >= 0) source.garrison.splice(index, 1);
-        target.garrison ??= [];
-        if (!target.garrison.includes(entry)) target.garrison.push(entry);
+    }
+
+    disbandSquad(tile, entry){
+        if (entry?.type !== 'squad' || entry.team !== 1 || !tile?.garrison?.includes(entry)) return false;
+        const unit = this.units.find((candidate) => candidate.unitData === entry);
+        if (!unit || unit.isMoving) return false;
+        if (entry.localGarrison || !tile.garrison.some((candidate) => candidate.localGarrison)) {
+            tile.localGarrisonDisbanded = true;
+        }
+        if (!entry.localGarrison) {
+            tile.pop ??= [];
+            for (const person of entry.members ?? []) {
+                if (!tile.pop.includes(person)) tile.pop.push(person);
+            }
+        }
+        tile.garrison.splice(tile.garrison.indexOf(entry), 1);
+        if (this.selectedUnit === unit) this.selectUnit(null);
+        this.units.splice(this.units.indexOf(unit), 1);
+        unit.destroy();
+        return true;
+    }
+
+    findDispatchPath(source, target){
+        return findHexPath(source.q, source.r, target.q, target.r, this.tileMap, true);
+    }
+
+    dispatchCaptureSquad(source, target, unit, path, onArrival){
+        const entry = unit.unitData;
+        this.mobilizeLocalSquad(source, entry);
+        entry.captureTarget = { q: target.q, r: target.r };
+        unit.moveAlongPath(path, () => {
+            entry.captureTarget = null;
+            if (target.team !== 0 && target.team !== 1) {
+                entry.name = '분대';
+                onArrival?.(false);
+                return;
+            }
+            const index = target.garrison?.indexOf(entry) ?? -1;
+            if (index >= 0) target.garrison.splice(index, 1);
+            target.pop ??= [];
+            for (const person of entry.members ?? []) {
+                if (!target.pop.includes(person)) target.pop.push(person);
+            }
+            target.team = 1;
+            target.storageID = GameData.saveData.storageID;
+            if (this.selectedUnit === unit) this.selectUnit(null);
+            this.units.splice(this.units.indexOf(unit), 1);
+            unit.destroy();
+            this.renderHexTile(target.r, target.q);
+            this.hexTileFogVisible(target.r, target.q);
+            onArrival?.(true);
+        });
+        return unit;
     }
 
     selectGarrisonUnit(tile, entry){
         if (!tile?.garrison?.includes(entry)) return false;
+        if (entry.captureTarget) return false;
         const unit = this.units.find((candidate) => candidate.unitData === entry);
         if (!unit?.isPlayerControlled()) return false;
         if (this.doubleClickTimer) {
