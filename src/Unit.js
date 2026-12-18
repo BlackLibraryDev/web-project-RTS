@@ -1,86 +1,119 @@
-// src/Unit.js
 import { axialToPixel } from './hexUtils.js';
-import { startX, startY } from './metaMap.js';
+import { GameEvents } from './events.js';
+import { COLORS, CSS_COLORS } from './core/theme.js';
+
+export const UNIT_TYPES = Object.freeze({
+    squad: { icon: '👥', label: '분대' },
+    infantry: { icon: '🧍', label: '보병' },
+    wildlife: { icon: '🐾', label: '야생동물' },
+    vehicle: { icon: '🚙', label: '차량' }
+});
 
 export class Unit extends Phaser.GameObjects.Container {
     constructor(scene, object) {
-        // 초기 픽셀 위치 계산
         const pos = axialToPixel(object.q, object.r);
         super(scene, pos.x, pos.y);
 
-        this.q = object.q; // 현재 유닛의 Axial Q 좌표
-        this.r = object.r; // 현재 유닛의 Axial R 좌표
-        this.startX = startX;
-        this.startY = startY;
-        this.isMoving = false; // 이동 중 여부 체크
+        const type = UNIT_TYPES[object.type] ?? UNIT_TYPES.infantry;
+        this.unitData = object;
+        this.type = object.type ?? 'infantry';
+        this.q = object.q;
+        this.r = object.r;
+        this.isMoving = false;
+        this.currentTween = null;
+        this.nextTile = null;
 
-        // 유닛 외형 (원 형태의 플레이어 토큰)
-        this.sprite = scene.add.sprite( 0,0, object.tag);
-        this.sprite.setOrigin(0.5,0.7).setDepth(10).setScale(0.5);
-        this.sprite.play(`${object.tag}_idle`)
-        this.add(this.sprite);
+        this.selectionRing = scene.add.graphics();
+        this.icon = object.texture && scene.textures.exists(object.texture)
+            ? scene.add.image(0, 0, object.texture).setDisplaySize(48, 48)
+            : scene.add.text(0, 0, object.icon ?? type.icon, {
+                fontFamily: 'Arial', fontSize: '40px', fill: CSS_COLORS.white
+            }).setOrigin(0.5).setStroke(CSS_COLORS.black, 3);
 
+        const label = object.message ?? type.label;
+        this.bubbleText = scene.add.text(0, -48, label, {
+            fontFamily: 'Arial', fontSize: '15px', fill: CSS_COLORS.white
+        }).setOrigin(0.5);
+        const bubbleWidth = this.bubbleText.width + 18;
+        this.bubble = scene.add.graphics();
+        this.bubble.fillStyle(COLORS.modalSurface, 0.95);
+        this.bubble.lineStyle(1, COLORS.white, 1);
+        this.bubble.fillRoundedRect(-bubbleWidth / 2, -61, bubbleWidth, 26, 6);
+        this.bubble.strokeRoundedRect(-bubbleWidth / 2, -61, bubbleWidth, 26, 6);
+        this.bubble.fillTriangle(-6, -35, 6, -35, 0, -29);
+
+        this.add([this.selectionRing, this.icon, this.bubble, this.bubbleText]);
+        this.setDepth(30);
+        this.setInteractive(new Phaser.Geom.Circle(0, 0, 28), Phaser.Geom.Circle.Contains);
+        this.on('pointerdown', (pointer, localX, localY, event) => {
+            event.stopPropagation();
+            scene.events.emit('unitInspected', this);
+        });
         scene.add.existing(this);
     }
 
-    // 경로(타일 배열)를 받아 순차적으로 한 칸씩 이동하는 메서드
-    moveAlongPath(path, onComplete) {
-        // 이미 이동 중이라면 기존 이동을 강제 중단하고 새 경로로 갱신하거나 무시할 수 있습니다.
-        if (this.isMoving) {
-            this.stopMovement();
+    setSelected(selected) {
+        this.selectionRing.clear();
+        if (selected) {
+            this.selectionRing.lineStyle(3, COLORS.primaryBlue, 1).strokeCircle(0, 0, 27);
         }
-        
-        if (path.length <= 1) return;
+    }
 
+    get team() {
+        return this.unitData.team ?? 0;
+    }
+
+    isPlayerControlled() {
+        return this.team === 1 && this.type !== 'wildlife';
+    }
+
+    moveAlongPath(path, onComplete, { autonomous = false } = {}) {
+        if (!this.isPlayerControlled() && !(autonomous && this.type === 'wildlife')) return;
+        this.stopMovement();
+        const steps = path.slice(1);
+        if (steps.length === 0) {
+            onComplete?.();
+            return;
+        }
         this.isMoving = true;
-        path.shift(); // 현재 위치 제외
 
         const stepNext = () => {
-            // 강제 중단 등으로 플래그가 꺼졌다면 즉시 탈출
             if (!this.isMoving) return;
-
-            if (path.length === 0) {
+            const next = steps.shift();
+            if (!next) {
                 this.isMoving = false;
-                if (onComplete) onComplete();
+                this.currentTween = null;
+                onComplete?.();
                 return;
             }
-
-            const nextTileCoord = path.shift();
-            this.q = nextTileCoord.q;
-            this.r = nextTileCoord.r;
-
-            const targetPos = axialToPixel(this.q, this.r, this.startX, this.startY);
-
-            // ⭕ 현재 진행 중인 트윈 객체를 보관
+            const target = axialToPixel(next.q, next.r);
+            this.nextTile = { q: next.q, r: next.r };
             this.currentTween = this.scene.tweens.add({
-                targets: this,
-                x: targetPos.x,
-                y: targetPos.y,
-                duration: 500,
-                ease: 'Linear',
+                targets: this, x: target.x, y: target.y, duration: 500, ease: 'Linear',
                 onComplete: () => {
-                    this.scene.events.emit('movePoint', {r:this.r, q:this.q })
+                    const previous = { q: this.q, r: this.r };
+                    this.q = next.q;
+                    this.r = next.r;
+                    this.unitData.q = this.q;
+                    this.unitData.r = this.r;
+                    this.nextTile = null;
                     this.currentTween = null;
+                    this.scene.events.emit(GameEvents.MOVE_POINT, { q: this.q, r: this.r, previous, unit: this });
                     stepNext();
                 }
             });
         };
-
         stepNext();
     }
 
-    // 🛑 이동 강제 중단 메서드
     stopMovement() {
-        if (!this.isMoving) return;
-
-        // 1. 현재 실행 중인 Tween이 있다면 즉시 정지 및 제거
+        this.isMoving = false;
+        this.nextTile = null;
         if (this.currentTween) {
             this.currentTween.stop();
             this.currentTween = null;
+            const pos = axialToPixel(this.q, this.r);
+            this.setPosition(pos.x, pos.y);
         }
-
-        this.isMoving = false;
-        console.log(`유닛 이동 중단됨 (현재 위치: q=${this.q}, r=${this.r})`);
     }
-    
 }

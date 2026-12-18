@@ -1,6 +1,6 @@
 tag	type	resource	slot	isDemol	maxBuildTime	isBulid	isWorkable	output	labor	maxLabor	radLimit	amount	maxAmount	cost	consume	info
-redwood	resource	miscs	1	FALSE	0	FALSE	TRUE	wood:4-10,	0	10		500	500			
-water	resource	miscs	3	FALSE	0	FALSE	TRUE									
+redwood	resource	miscs	1	FALSE	0	FALSE	TRUE	wood:4-10,	0	10		100	100			
+water	resource	miscs	3	FALSE	0	FALSE	TRUE					100	100			
 junkMine	resource	miscs	1	TRUE	0	FALSE	TRUE	misc:5-10,can_tuna:1-1-0.1	0	10		500	500			
 well	storage	miscs	1	TRUE	0	TRUE	TRUE	water:1-2,	0	1		1000	1000			
 carScrap	resource	miscs	1	TRUE	0	FALSE	TRUE	scrapIron:3-6,gasCan:1-2-0.2	0	10		400	400			

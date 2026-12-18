@@ -11,9 +11,12 @@ import { GameEvents } from './events.js';
 import { GameData,  addMenpower, getItem, createTileData, resData } from './core/data.js';
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData } from './core/calculateTurn.js';
+import { COLORS } from './core/theme.js';
+import { Unit, UNIT_TYPES } from './Unit.js';
 
 export const startX = 200; // 맵 시작 X 오프셋
 export const startY = 150; // 맵 시작 Y 오프셋
+const WILDLIFE_MOVE_CHANCE = 0.3;
 
 // Odd-R 헥스 그리드용 6방향 오프셋 정의
 const ODD_R_DIRECTIONS = {
@@ -42,6 +45,7 @@ export default class metaMap extends Phaser.Scene {
         this.prevDistance = 0; // 이전 프레임의 두 손가락 사이 거리 저장
         this.tileMap = new Map(); // (q, r) 키 기반 타일 인스턴스 저장소
         this.fogMap = new Map();
+        this.selectedTileKey = null;
     }
 
     create() {
@@ -89,12 +93,30 @@ export default class metaMap extends Phaser.Scene {
         // 2. 맵 데이터 바탕으로 인스턴스 배치
         this.generateHexMapFromGrid(this.mapDatas);
         this.renderMapFog(this.mapDatas);
+        this.units = [];
+        this.selectedUnit = null;
+        this.loadGarrisonUnits();
+        if (this.units.length === 0) this.spawnInitialUnits();
+        this.ensureLocalGarrisons();
+        this.events.on('unitInspected', (unit) => {
+            if (this.doubleClickTimer) {
+                this.doubleClickTimer.remove();
+                this.doubleClickTimer = null;
+            }
+            this.selectUnit(null);
+            this.selectedTileKey = `${unit.q},${unit.r}`;
+            this.updateSelectionOutline(this.tileMap.get(this.selectedTileKey));
+            uiScene.renderTileInfo(this.mapDatas[unit.r][unit.q]);
+            uiScene.tileInfoContainer.items.setActiveTab('garrison');
+        });
         
         // 2. 테두리 렌더러 생성 (scene에 보관해 두고 재사용)
         this.borderRenderer = new TerritoryBorderRenderer(this, HEX_SIZE);
 
         // 3. 초기 플레이어 영토 테두리 그리기
         this.borderRenderer.renderTerritoryBorder(this.mapDatas);
+        this.borderRenderer.renderResidentBorders(this.mapDatas);
+        this.selectionOutline = this.add.graphics().setDepth(60);
 
 
         // 3. 카메라 드래그 이동 설정
@@ -102,30 +124,35 @@ export default class metaMap extends Phaser.Scene {
 
         //this.registry.set('mapDatas', this.mapDatas);
 
-        this.player //  = new Unit(this, { tag: 'unit_commandVan', q: this.startingPoint.q, r: this.startingPoint.r });
         
         // 2. 타일 클릭 이벤트 수신
         // 더블탭 판정을 위한 시간 제한 (밀리초 단위, 보통 250ms ~ 350ms가 적당)
         const DOUBLE_CLICK_DELAY = 250;
         let dobuleClickedTile = null;
         this.events.on(GameEvents.TILE_CLICKED, (clickedTile) => {
+            const selectedKey = `${clickedTile.q},${clickedTile.r}`;
+            this.selectedTileKey = selectedKey;
+            this.updateSelectionOutline(this.tileMap.get(selectedKey));
+
             uiScene.renderTileInfo(this.mapDatas[clickedTile.r][clickedTile.q])
             uiScene.renderResourceBar();
             this.onCaptureTile();
+            if (!(clickedTile instanceof HexTile)) return;
             // 1. 이미 진행 중인 더블클릭 타이머가 있다면 -> '두 번째 클릭' (더블탭 성공!)
             if (this.doubleClickTimer!=null ) {
                 // 타이머를 취소하여 단일 클릭 이벤트가 발생하는 것을 방지
                 this.doubleClickTimer.remove();
                 this.doubleClickTimer = null;
             
-                if( clickedTile.r != dobuleClickedTile.r || clickedTile.q != dobuleClickedTile.q) return;
+                if (clickedTile.r === dobuleClickedTile.r && clickedTile.q === dobuleClickedTile.q) {
                 //console.log(`[Double Tap] 타일 (${clickedTile.q}, ${clickedTile.r}) 더블클릭됨!`);
                 
                 // 🚀 [여기에 더블탭 시 실행할 로직 작성]
                 // 예: 유닛 정보창 열기, 해당 타일로 카메라 즉시 이동 등
                 this.centerCameraOnTile(clickedTile.r,clickedTile.q);
 
-                return; // 단일 클릭 로직이 타지 않도록 종료
+                    return;
+                }
             }
             
 
@@ -141,28 +168,32 @@ export default class metaMap extends Phaser.Scene {
                     //console.log(`클릭한 타일: ${clickedTile.terrain.name} (${clickedTile.q}, ${clickedTile.r})`)
                     
                     
-                    if(this.player ==null) return; 
+                    this.doubleClickTimer = null;
+                    const unit = this.selectedUnit;
+                    if (!unit?.isPlayerControlled()) return;
 
-                    const startQ = this.player.q;
-                    const startR = this.player.r;
+                    const startQ = unit.q;
+                    const startR = unit.r;
 
                     // 1. A* 길찾기로 유효한 최적 경로 탐색 (물/장애물 회피)
                     const path = findHexPath(startQ, startR, clickedTile.q, clickedTile.r, this.tileMap);
+
+                    if (unit.type === 'wildlife' && path.some((step) => !this.mapDatas[step.r][step.q].explored)) return;
 
                     if (path.length === 0) {
                         //console.log('이동할 수 없는 경로입니다! (물 또는 장애물)');
                         return;
                     }
                     // 1. 새로운 목적지를 누르면 기존 이동을 즉시 중단
-                    if (this.player.isMoving) {
-                        this.player.stopMovement();
+                    if (unit.isMoving) {
+                        unit.stopMovement();
                     }
                     //console.log(`이동 경로 타일 개수: ${path.length - 1}칸`);
 
                     // 유닛 이동 실행
-                    this.player.moveAlongPath(path, () => {
+                    unit.moveAlongPath(path, () => {
                     // this.pathVisualizer.showPath(path);
-                        uiScene.renderTileInfo(this.mapDatas[this.player.r][this.player.q])
+                        if (this.selectedUnit === unit) uiScene.renderTileInfo(this.mapDatas[unit.r][unit.q]);
                         console.log('이동 완료!');
                     });
                 
@@ -175,7 +206,15 @@ export default class metaMap extends Phaser.Scene {
         });
         this.events.on(GameEvents.MOVE_POINT, (pos) =>{
             //console.log(`도착한 타일: ${pos.q} ${pos.r}`)
-            this.hexTileFogVisible( pos.r, pos.q);
+            this.transferGarrisonUnit(pos.unit, pos.previous, pos);
+            if (pos.unit?.isPlayerControlled()) this.hexTileFogVisible(pos.r, pos.q);
+            this.refreshUnitVisibility();
+            this.borderRenderer.renderResidentBorders(this.mapDatas);
+            if (uiScene.tileInfoContainer?.visible && uiScene.tileData &&
+                ((uiScene.tileData.q === pos.q && uiScene.tileData.r === pos.r) ||
+                 (uiScene.tileData.q === pos.previous?.q && uiScene.tileData.r === pos.previous?.r))) {
+                uiScene.renderTileInfo(uiScene.tileData);
+            }
 
             //uiScene.setTileInfo(this.mapDatas[pos.r][pos.q])
             
@@ -189,6 +228,9 @@ export default class metaMap extends Phaser.Scene {
             //데이터 종료 버튼 누를 시 자원 계산
             
             const res = calculateResourceData( this, isTurnEnd);
+            this.ensureLocalGarrisons();
+            if (isTurnEnd) this.moveWildlife();
+            if (isTurnEnd) this.borderRenderer.renderResidentBorders(this.mapDatas);
            
             if(isTurnEnd){
                 //턴 종료 시
@@ -202,6 +244,7 @@ export default class metaMap extends Phaser.Scene {
         this.events.once('shutdown', () => {
             this.events.off(GameEvents.TILE_CLICKED);
             this.events.off(GameEvents.MOVE_POINT);
+            this.events.off('unitInspected');
             this.registry.events.off(GameEvents.TURN_END);
             this.doubleClickTimer =null;
             console.log('GameScene 종료: 타일 클릭 이벤트 리스너 해제됨');
@@ -210,12 +253,177 @@ export default class metaMap extends Phaser.Scene {
     // 예시 1: 새 타일을 점령했을 때
     onCaptureTile() {
         this.borderRenderer.renderTerritoryBorder(this.mapDatas);
+        this.borderRenderer.renderResidentBorders(this.mapDatas);
+    }
+
+    spawnUnit(options){
+        const tile = this.mapDatas[options.r]?.[options.q];
+        if (!tile) return null;
+        tile.garrison ??= [];
+        const existing = tile.garrison.find((entry) => entry === options || (options.id && entry.id === options.id));
+        const unitData = existing ?? { ...options };
+        unitData.id ??= `unit_${Math.random().toString(36).slice(2, 10)}`;
+        unitData.type ??= 'infantry';
+        unitData.team ??= 0;
+        unitData.name ??= UNIT_TYPES[unitData.type]?.label ?? unitData.type;
+        if (!existing) tile.garrison.push(unitData);
+        const unit = new Unit(this, unitData);
+        this.units.push(unit);
+        this.refreshUnitVisibility();
+        return unit;
+    }
+
+    loadGarrisonUnits(){
+        for (const row of this.mapDatas) {
+            for (const tile of row) {
+                for (const entry of tile.garrison ?? []) {
+                    entry.q = tile.q;
+                    entry.r = tile.r;
+                    this.spawnUnit(entry);
+                }
+            }
+        }
+    }
+
+    ensureLocalGarrisons(){
+        for (const row of this.mapDatas) {
+            for (const tile of row) {
+                tile.garrison ??= [];
+                const local = tile.garrison.find((entry) => entry.localGarrison);
+                const members = (tile.pop ?? []).slice(0, 4);
+                if (!members.length) {
+                    if (!local) continue;
+                    tile.garrison.splice(tile.garrison.indexOf(local), 1);
+                    const unit = this.units.find((entry) => entry.unitData === local);
+                    if (unit) {
+                        if (this.selectedUnit === unit) this.selectUnit(null);
+                        this.units.splice(this.units.indexOf(unit), 1);
+                        unit.destroy();
+                    }
+                    continue;
+                }
+                if (local) {
+                    local.members = members;
+                    local.team = tile.team;
+                } else {
+                    this.spawnUnit({
+                        type: 'squad', name: '지역 주둔군', team: tile.team,
+                        q: tile.q, r: tile.r, localGarrison: true, members
+                    });
+                }
+            }
+        }
+    }
+
+    transferGarrisonUnit(unit, previous, destination){
+        if (!unit || !previous) return;
+        const source = this.mapDatas[previous.r]?.[previous.q];
+        const target = this.mapDatas[destination.r]?.[destination.q];
+        if (!source || !target || source === target) return;
+        const entry = unit.unitData;
+        if (entry.localGarrison) {
+            for (const person of entry.members ?? []) {
+                const residentIndex = source.pop?.indexOf(person) ?? -1;
+                if (residentIndex < 0) continue;
+                source.pop.splice(residentIndex, 1);
+                for (const facility of source.facility ?? []) {
+                    if (!Array.isArray(facility.pop)) continue;
+                    const index = facility.pop.indexOf(person);
+                    if (index < 0) continue;
+                    facility.pop.splice(index, 1);
+                    if (facility.type === 'house') facility.amount = facility.pop.length;
+                }
+                person.house = '';
+                person.work = '';
+            }
+            entry.localGarrison = false;
+        }
+        const index = source.garrison?.indexOf(entry) ?? -1;
+        if (index >= 0) source.garrison.splice(index, 1);
+        target.garrison ??= [];
+        if (!target.garrison.includes(entry)) target.garrison.push(entry);
+    }
+
+    selectGarrisonUnit(tile, entry){
+        if (!tile?.garrison?.includes(entry)) return false;
+        const unit = this.units.find((candidate) => candidate.unitData === entry);
+        if (!unit?.isPlayerControlled()) return false;
+        if (this.doubleClickTimer) {
+            this.doubleClickTimer.remove();
+            this.doubleClickTimer = null;
+        }
+        this.selectUnit(this.selectedUnit === unit ? null : unit);
+        this.selectedTileKey = `${tile.q},${tile.r}`;
+        this.updateSelectionOutline(this.tileMap.get(this.selectedTileKey));
+        return true;
+    }
+
+    spawnInitialUnits(){
+        const { q, r } = this.startingPoint;
+        const nearby = [...this.tileMap.values()]
+            .filter((tile) => tile.terrain.isWalkable && this.mapDatas[tile.r][tile.q].explored
+                && (tile.q !== q || tile.r !== r))
+            .sort((a, b) => (Math.abs(a.q - q) + Math.abs(a.r - r))
+                - (Math.abs(b.q - q) + Math.abs(b.r - r)));
+        if (nearby.length > 0) {
+            const wildlifeTile = nearby.find((tile) => this.mapDatas[tile.r][tile.q].team === 0) ?? nearby[0];
+            this.spawnUnit({ type: 'wildlife', team: 0, q: wildlifeTile.q, r: wildlifeTile.r });
+        }
+    }
+
+    selectUnit(unit){
+        this.selectedUnit?.setSelected(false);
+        this.selectedUnit = unit?.isPlayerControlled() ? unit : null;
+        this.selectedUnit?.setSelected(true);
+    }
+
+    refreshUnitVisibility(){
+        for (const unit of this.units ?? []) {
+            unit.setVisible(Boolean(this.mapDatas[unit.r]?.[unit.q]?.explored));
+        }
+    }
+
+    moveWildlife(){
+        const occupied = new Set();
+        for (const unit of this.units ?? []) {
+            occupied.add(`${unit.q},${unit.r}`);
+            if (unit.nextTile) occupied.add(`${unit.nextTile.q},${unit.nextTile.r}`);
+        }
+        for (const unit of this.units ?? []) {
+            if (unit.type !== 'wildlife' || unit.isMoving || Math.random() >= WILDLIFE_MOVE_CHANCE) continue;
+            const neighbors = this.hexTileNeighbors(unit.r, unit.q).filter((tile) =>
+                tile && this.tileMap.get(`${tile.q},${tile.r}`)?.terrain.isWalkable
+                && !occupied.has(`${tile.q},${tile.r}`)
+            );
+            if (!neighbors.length) continue;
+            const next = Phaser.Utils.Array.GetRandom(neighbors);
+            occupied.add(`${next.q},${next.r}`);
+            unit.moveAlongPath([{ q: unit.q, r: unit.r }, { q: next.q, r: next.r }], null, { autonomous: true });
+        }
+    }
+
+    clearSelectedTile(){
+        this.selectedTileKey = null;
+        this.selectionOutline?.clear();
+    }
+
+    updateSelectionOutline(tile){
+        if (!this.selectionOutline) return;
+        this.selectionOutline.clear();
+        if (!tile) return;
+
+        const points = tile.getHexPoints().map((point) =>
+            new Phaser.Geom.Point(tile.x + point.x, tile.y + point.y)
+        );
+        this.selectionOutline.lineStyle(5, COLORS.primaryBlue, 1);
+        this.selectionOutline.strokePoints(points, true);
     }
 
     // 예시 2: 세이브 파일을 불러왔을 때
     onLoadGame() {
         // mapDatas 및 GameData.SaveData 복구 후
         this.borderRenderer.renderTerritoryBorder(this.mapDatas);
+        this.borderRenderer.renderResidentBorders(this.mapDatas);
     }
 
 
@@ -272,6 +480,7 @@ export default class metaMap extends Phaser.Scene {
             array[i].explored = true;
         }
         this.renderMapFog(this.mapDatas);
+        this.refreshUnitVisibility();
     }
     hexTileNeighbors(r,q){
         const neighbors = [];
@@ -300,6 +509,8 @@ export default class metaMap extends Phaser.Scene {
             tile.destroy();
         });
         this.tileMap.clear();
+        this.selectedTileKey = null;
+        this.selectionOutline?.clear();
     }
     generateHexMapFromGrid(mapdatas) {
         
@@ -333,6 +544,7 @@ export default class metaMap extends Phaser.Scene {
         const pos = axialToPixel(q, r);
         const tileInstance = new HexTile(this, pos.x, pos.y, q, r, terrainType, team );
         this.tileMap.set(key, tileInstance);
+        if (this.selectedTileKey === key) this.updateSelectionOutline(tileInstance);
     }
     clearFogMap(){
         // 기존 타일 인스턴스 제거

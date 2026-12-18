@@ -64,6 +64,7 @@ export class TerritoryBorderRenderer {
         this.hexRadius = hexRadius;
         // 타일 위에 테두리가 보이도록 depth 설정
         this.graphics = scene.add.graphics().setDepth(50);
+        this.residentGraphics = scene.add.graphics().setDepth(49);
     }
 
     /**
@@ -104,7 +105,7 @@ export class TerritoryBorderRenderer {
     /**
      * 두 점 (p1, p2) 사이에 점선(Dashed Line) 그리기
      */
-    drawDashedSegment(p1, p2, dashLen = 6, gapLen = 4) {
+    drawDashedSegment(p1, p2, dashLen = 6, gapLen = 4, graphics = this.graphics) {
         const dx = p2.x - p1.x;
         const dy = p2.y - p1.y;
         const totalDist = Math.hypot(dx, dy);
@@ -116,10 +117,10 @@ export class TerritoryBorderRenderer {
         let current = 0;
         while (current < totalDist) {
             const segEnd = Math.min(current + dashLen, totalDist);
-            this.graphics.beginPath();
-            this.graphics.moveTo(p1.x + ux * current, p1.y + uy * current);
-            this.graphics.lineTo(p1.x + ux * segEnd, p1.y + uy * segEnd);
-            this.graphics.strokePath();
+            graphics.beginPath();
+            graphics.moveTo(p1.x + ux * current, p1.y + uy * current);
+            graphics.lineTo(p1.x + ux * segEnd, p1.y + uy * segEnd);
+            graphics.strokePath();
 
             current += dashLen + gapLen;
         }
@@ -137,7 +138,7 @@ export class TerritoryBorderRenderer {
 
         const {
             color = COLORS.territoryBlue,        // 영토 대표 색상 (하늘색)
-            fillAlpha = 0.14,        // 영토 내부 반투명 색상 농도
+            fillAlpha = 0,        // 영토 내부 반투명 색상 농도
             glowAlpha = 0.35,        // 외곽선 아래 깔리는 글로우 투명도
             glowWidth = 8,           // 글로우 두께
             lineWidth = 5,         // 메인 점선 두께
@@ -214,6 +215,82 @@ export class TerritoryBorderRenderer {
             for (const seg of borderSegments) {
                 this.drawDashedSegment(seg.p1, seg.p2, dashLen, gapLen);
             }
+        }
+    }
+
+    renderResidentBorders(mapDatas, options = {}) {
+        const playerStorageID = GameData?.saveData?.storageID ?? GameData?.SaveData?.storageID;
+        const graphics = this.residentGraphics;
+        graphics.clear();
+        if (!Array.isArray(mapDatas)) return;
+
+        const {
+            color = COLORS.teamRed,
+            fillAlpha = 0,
+            glowAlpha = 0, //0.35
+            glowWidth = 8,
+            lineWidth = 5,
+            lineAlpha = 0, //1.0
+            dashLen = 6,
+            gapLen = 6,
+            insetRatio = 0.94
+        } = options;
+
+        const residentTiles = [];
+        const borderSegments = [];
+        const isResidentTile = (tile) => Boolean(
+            tile
+            && tile.explored
+            && tile.storageID
+            && tile.storageID !== playerStorageID
+            && Array.isArray(tile.pop)
+            && tile.pop.length > 0
+        );
+
+        for (let row = 0; row < mapDatas.length; row++) {
+            const rowArr = mapDatas[row];
+            if (!Array.isArray(rowArr)) continue;
+
+            for (let col = 0; col < rowArr.length; col++) {
+                const tile = rowArr[col];
+                if (!isResidentTile(tile)) continue;
+
+                const { x: cx, y: cy } = axialToPixel(tile.q, tile.r);
+                const corners = this.getHexCorners(cx, cy);
+                residentTiles.push(corners);
+
+                for (let edge = 0; edge < 6; edge++) {
+                    const neighbor = this.getNeighborByEdge(row, col, edge, mapDatas);
+                    if (isResidentTile(neighbor) && neighbor.storageID === tile.storageID) continue;
+
+                    const rawP1 = corners[edge];
+                    const rawP2 = corners[(edge + 1) % 6];
+                    borderSegments.push({
+                        p1: { x: cx + (rawP1.x - cx) * insetRatio, y: cy + (rawP1.y - cy) * insetRatio },
+                        p2: { x: cx + (rawP2.x - cx) * insetRatio, y: cy + (rawP2.y - cy) * insetRatio }
+                    });
+                }
+            }
+        }
+
+        if (fillAlpha > 0) {
+            graphics.fillStyle(color, fillAlpha);
+            residentTiles.forEach((corners) => graphics.fillPoints(corners, true));
+        }
+        if (glowAlpha > 0 && glowWidth > 0) {
+            graphics.lineStyle(glowWidth, color, glowAlpha);
+            borderSegments.forEach(({ p1, p2 }) => {
+                graphics.beginPath();
+                graphics.moveTo(p1.x, p1.y);
+                graphics.lineTo(p2.x, p2.y);
+                graphics.strokePath();
+            });
+        }
+        if (borderSegments.length > 0) {
+            graphics.lineStyle(lineWidth, COLORS.white, lineAlpha);
+            borderSegments.forEach(({ p1, p2 }) =>
+                this.drawDashedSegment(p1, p2, dashLen, gapLen, graphics)
+            );
         }
     }
 }

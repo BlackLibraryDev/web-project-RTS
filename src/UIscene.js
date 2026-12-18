@@ -5,7 +5,7 @@ import { GameData, resData, storageData, getOwnedInventory } from './core/data.j
 import { createFacilityData } from './core/facilities.js';
 import { calculateResourceData, objectCopy, returnMapData } from './core/calculateTurn.js';
 import { openPopulationModal, openResourceModal, renderingPercentBar, renderSubModal } from './UIinfoModal.js';
-import { makeDeciitonModal, makeTileDecisionModal } from './UIdecitionModal.js';
+import { makeDeciitonModal, makeTileDecisionModal, SQUAD_CAPACITY } from './UIdecitionModal.js';
 import { COLORS, CSS_COLORS } from './core/theme.js';
 
 export const zoomRato = {ratio:0.001, min:0.5, max:2.5};
@@ -17,6 +17,28 @@ const TILE_INFO_TABS = [
     { id: 'facility', label: 'facility' },
     { id: 'garrison', label: 'garrison' }
 ];
+
+function detachSquadMembers(selection) {
+    const people = new Set(selection?.map(({ person }) => person));
+    if (!selection?.length || selection.length > SQUAD_CAPACITY ||
+        people.size !== selection.length ||
+        selection.some(({ person, sourceTile }) =>
+            sourceTile.team !== 1 || !sourceTile.pop?.includes(person))) return null;
+
+    for (const { person, sourceTile } of selection) {
+        sourceTile.pop.splice(sourceTile.pop.indexOf(person), 1);
+        for (const facility of sourceTile.facility ?? []) {
+            if (!Array.isArray(facility.pop)) continue;
+            const index = facility.pop.indexOf(person);
+            if (index < 0) continue;
+            facility.pop.splice(index, 1);
+            if (facility.type === 'house') facility.amount = facility.pop.length;
+        }
+        person.house = '';
+        person.work = '';
+    }
+    return [...people];
+}
 
 export default class UIScene extends Phaser.Scene {
     constructor() {
@@ -251,6 +273,8 @@ export default class UIScene extends Phaser.Scene {
         returnButton.nameTxt.setFontSize(36);
         returnButton.on('pointerdown', () => {
             this.tileInfoContainer.setVisible(false);
+            this.scene.get('metaMap')?.clearSelectedTile();
+            this.tileData = null;
         });
 
         
@@ -377,7 +401,7 @@ export default class UIScene extends Phaser.Scene {
         let num = '';
         if(data.isWorkable ) num = `(${data.labor}/${data.maxLabor})`;
         if(data.type == 'house') num = `(+${data.maxAmount})`;
-        let name =`${ LanguageData.getText(data.tag)} ${ num }` 
+        let name =`${ LanguageData.getText(data.tag ?? data.name ?? data.type ?? '유닛')} ${ num }`
         const nameTxt = this.add.text(40,5, name , fontStyle).setOrigin(0).setFontSize(18);
 
         let text = `${data.type} ${data.resource? ': '+data.resource :''}`;
@@ -479,21 +503,26 @@ export default class UIScene extends Phaser.Scene {
                  this.captureButton.on('pointerdown', ()=>{
                     const path = metaMap.calculatePath(tileData.q, tileData.r, true);
                     const confirm2 = ()=>{ };
-                    const confirm1 = ()=>{
+                    const confirm1 = (selection)=>{
                         if(path.length ==0){
                             this.captureButton.setVisible(false);
                             console.warn('no path');
-                            return;
-                        }else if(GameData.saveData.fuel - path.length>=0){
-                            GameData.saveData.fuel -= path.length;
-                        }else{
+                            return false;
+                        }else if(GameData.saveData.fuel < path.length){
                             this.captureButton.setVisible(false);
                             console.warn('no fuel');
-                            return;
+                            return false;
+                        }
+                        const members = detachSquadMembers(selection);
+                        if (!members) {
+                            console.warn('분대 인원을 다시 선택해주세요.');
+                            return false;
                         }
                         tileData.team = 1;
                         tileData.storageID = GameData.saveData.storageID;
                         GameData.saveData.fuel -= path.length;
+                        tileData.pop ??= [];
+                        tileData.pop.push(...members);
                         metaMap.renderHexTile(tileData.r, tileData.q);
                         metaMap.hexTileFogVisible(tileData.r, tileData.q);
                         this.calculateData();
@@ -502,12 +531,11 @@ export default class UIScene extends Phaser.Scene {
 
                         this.turnEnd();
                     };
-                    const message = `${LanguageData.getText('txt_captureinfo')}\n`;
+                    const message = `배치할 분대원을 선택하세요.  ·  연료 ${path.length}`;
                     makeDeciitonModal(this, 'capture', {
                         titleMessage: LanguageData.getText('txt_capture'),
                         infoMessage: message,
-                        pathLength: path.length,
-                        pop: tileData.pop
+                        pathLength: path.length
                     }, confirm1, confirm2);
                 })
             }
@@ -584,19 +612,47 @@ export default class UIScene extends Phaser.Scene {
                 const data = tileData.garrison[i];
 
                 const container = this.make_tileInfoContainer(tileData.team, data, 15, i*70 +55);
+                const metaMap = this.scene.get('metaMap');
+                const selected = metaMap.selectedUnit?.unitData === data;
+                container.nameText.setText(data.name ?? data.tag ?? data.type ?? '유닛');
+                const members = data.type === 'squad' ? ` · ${data.members?.length ?? 0}/${SQUAD_CAPACITY}명` : '';
+                container.infoText.setText(`팀 ${data.team ?? 0}${members}${selected ? ' · 선택됨' : ''}`);
+                if (selected) container.nameText.setColor(CSS_COLORS.selectionYellow);
+                if ((data.team ?? 0) === 1 && data.type !== 'wildlife') {
+                    container.on('pointerdown', () => {
+                        if (metaMap.selectGarrisonUnit(tileData, data)) this.renderTileInfo(tileData);
+                    });
+                }
                 
                 items.garrisonList.push(container);
                 items.garrisonContainer.add(container);
             
             }
-            if(tileData.team==1){
-                 const addGarrisonBt = this.make_tileInfoContainer(tileData.team, {tag:'add Garrison', type:'' ,add:'garrison'}, 
-                    15, tileData.garrison.length*70 +55,
-                    COLORS.garrisonGreen);
-                items.garrisonList.push(addGarrisonBt);
-                items.garrisonContainer.add(addGarrisonBt);
+            if (tileData.team === 1) {
+                const metaMap = this.scene.get('metaMap');
+                const y = tileData.garrison.length ? 85 + tileData.garrison.length * 70 : 105;
+                const addButton = this.makeButton(150, y, 240, 40, '주둔군 추가', { color: COLORS.primaryBlue });
+                addButton.on('pointerdown', () => {
+                    makeDeciitonModal(this, 'garrison', {
+                        titleMessage: '주둔군 추가',
+                        infoMessage: '현재 타일에서 분대원을 선택하세요.',
+                        sourceTile: tileData
+                    }, (selection) => {
+                        if (tileData.team !== 1) return false;
+                        const members = detachSquadMembers(selection);
+                        if (!members) return false;
+                        metaMap.spawnUnit({
+                            type: 'squad', name: '분대', team: 1,
+                            q: tileData.q, r: tileData.r, members
+                        });
+                        this.calculateData();
+                        this.forceUpdateTileInfo();
+                        this.renderResourceBar();
+                    }, () => {});
+                });
+                items.garrisonList.push(addButton);
+                items.garrisonContainer.add(addButton);
             }
-
         }
 
     }
@@ -995,6 +1051,7 @@ export default class UIScene extends Phaser.Scene {
     calculateData(){
         const metaMap = this.scene.get('metaMap');
         const res= calculateResourceData(metaMap);
+        metaMap.ensureLocalGarrisons();
         this.renderResourceBar( res );
     }
     turnEnd(){

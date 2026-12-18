@@ -1,4 +1,4 @@
-import { GameData, getOwnedInventory } from "./core/data.js";
+import { GameData, getOwnedInventory, POP_RANKS } from "./core/data.js";
 import { createFacilityData } from './core/facilities.js';
 import { LanguageData } from "./core/translate.js";
 import { COLORS, CSS_COLORS } from './core/theme.js';
@@ -6,7 +6,12 @@ import { COLORS, CSS_COLORS } from './core/theme.js';
 const maxHunger = 5;
 const maxThirst = 4;
 const maxHappy = 10;
-const populationBarWidth = 80;
+const populationBarWidth = 60;
+const populationRankLabels = {
+    [POP_RANKS.civilian]: '민간인',
+    [POP_RANKS.slave]: '노예',
+    [POP_RANKS.prisoner]: '포로'
+};
 
 export function renderSubModal(scene, data, isReadOnly =false){
     
@@ -599,12 +604,14 @@ export function openPopulationModal(scene, options = {}){
     const headerStyle = { fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', fill: CSS_COLORS.headerBlue };
     const columnHeaders = [
         scene.add.text(-345, -220, 'Name(tag)', headerStyle),
-        scene.add.text(-230, -220, 'age', headerStyle),
-        scene.add.text(-155, -220, 'hunger', headerStyle),
-        scene.add.text(-55, -220, 'Thirst', headerStyle),
-        scene.add.text(50, -220, 'Happy', headerStyle),
-        scene.add.text(160, -220, 'House', headerStyle),
-        scene.add.text(220, -220, 'location', headerStyle)
+        scene.add.text(-240, -220, 'age', headerStyle),
+        scene.add.text(-195, -220, 'Lv', headerStyle),
+        scene.add.text(-150, -220, 'XP', headerStyle),
+        scene.add.text(-75, -220, 'hunger', headerStyle),
+        scene.add.text(-5, -220, 'Thirst', headerStyle),
+        scene.add.text(65, -220, 'Happy', headerStyle),
+        scene.add.text(140, -220, 'House', headerStyle),
+        scene.add.text(205, -220, '계급', headerStyle)
     ];
     columnHeaders.forEach((header) => header.setOrigin(0, 0));
     const listContainer = scene.add.container(0, 0);
@@ -684,24 +691,26 @@ export function openPopulationModal(scene, options = {}){
                 .setStrokeStyle(1, COLORS.white)
                 .setInteractive({ useHandCursor: isTransfer });
             const columnStyle = { fontFamily: 'Arial', fontSize: '16px', fill: CSS_COLORS.white };
-            const makeStatBar = (value, maxValue) => {
+            const makeStatBar = (value, maxValue, fillColor = null) => {
                 const bar = scene.add.graphics();
-                const ratio = Phaser.Math.Clamp((Number(value) || 0) / maxValue, 0, 1);
-                const color = ratio <= 0.25 ? COLORS.progressRed : ratio <= 0.5 ? COLORS.progressYellow : COLORS.progressGreen;
+                const ratio = maxValue > 0 ? Phaser.Math.Clamp((Number(value) || 0) / maxValue, 0, 1) : 0;
+                const color = fillColor ?? (ratio <= 0.25 ? COLORS.progressRed : ratio <= 0.5 ? COLORS.progressYellow : COLORS.progressGreen);
                 bar.fillStyle(COLORS.progressTrack, 1).fillRect(0, -5, populationBarWidth, 10);
                 bar.fillStyle(color, 1).fillRect(0, -5, Math.max(1, populationBarWidth * ratio), 10);
                 return bar;
             };
             const nameText = scene.add.text(-345, -11, person.tag, columnStyle).setOrigin(0, 0);
-            const ageText = scene.add.text(-230, -11, `${person.age ?? ''}`, columnStyle).setOrigin(0, 0);
-            const hungerBar = scene.add.container(-155, 0).add(makeStatBar(person.hunger, maxHunger));
-            const thirstBar = scene.add.container(-55, 0).add(makeStatBar(person.thirst, maxThirst));
-            const happyBar = scene.add.container(50, 0).add(makeStatBar(person.happy, maxHappy));
+            const ageText = scene.add.text(-240, -11, `${person.age ?? ''}`, columnStyle).setOrigin(0, 0);
+            const levelText = scene.add.text(-195, -11, `${person.level ?? 1}`, columnStyle).setOrigin(0, 0);
+            const xpBar = scene.add.container(-150, 0).add(makeStatBar(person.xp ?? 0, person.maxXp ?? 100, COLORS.primaryBlue));
+            const hungerBar = scene.add.container(-75, 0).add(makeStatBar(person.hunger, maxHunger));
+            const thirstBar = scene.add.container(-5, 0).add(makeStatBar(person.thirst, maxThirst));
+            const happyBar = scene.add.container(65, 0).add(makeStatBar(person.happy, maxHappy));
             const hasHouse = person.house !== '' && person.house != null;
-            const houseIcon = scene.add.text(160, -13, hasHouse ? '🏠' : '⛺', {
+            const houseIcon = scene.add.text(140, -13, hasHouse ? '🏠' : '⛺', {
                 fontFamily: 'Arial', fontSize: '20px', fill: CSS_COLORS.white
             }).setOrigin(0, 0);
-            const locationText = scene.add.text(220, -11, `(${sourceTile.q}, ${sourceTile.r})`, columnStyle).setOrigin(0, 0);
+            const rankText = scene.add.text(205, -11, populationRankLabels[person.rank] ?? '민간인', columnStyle).setOrigin(0, 0);
             const check = scene.add.text(345, -15, selected.has(entry) ? '✓' : '', {
                 fontFamily: 'Arial', fontSize: '28px', fill: CSS_COLORS.selectionYellow
             }).setOrigin(0.5);
@@ -710,7 +719,7 @@ export function openPopulationModal(scene, options = {}){
                 box.setStrokeStyle(2, selected.has(entry) ? COLORS.selectionYellow : COLORS.white);
                 box.on('pointerdown', () => { pressedEntry = entry; });
             }
-            card.add([box, nameText, ageText, hungerBar, thirstBar, happyBar, houseIcon, locationText, check]);
+            card.add([box, nameText, ageText, levelText, xpBar, hungerBar, thirstBar, happyBar, houseIcon, rankText, check]);
             listContainer.add(card);
         }
         updateFooter();

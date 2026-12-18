@@ -730,15 +730,29 @@ export function getItem(tag, num , option={}){
 }
 
 
+export const POP_RANKS = Object.freeze({
+    civilian: 'civilian',
+    slave: 'slave',
+    prisoner: 'prisoner'
+});
+
 export function addMenpower(num=1, array = null){
     const names = ['Kim' ,'John', 'Johan', 'Betty', 'Rose', 'Henderson', 'Park', 'Lee', 'Abdule', 'Franc'];
     const a = array ?? [];
+    const maxHp = 100;
+    const maxXp = 100;
     for(let i = 0 ;i < num; i++){
         a.push( { tag: names[Phaser.Math.Between(0,names.length-1)] ,
                  type:Phaser.Math.Between(1,2), 
                  hunger: Phaser.Math.Between(2,4), 
                  thirst:4,
                  happy:3,
+                 hp:maxHp,
+                 maxHp,
+                 level:1,
+                 xp:0,
+                 maxXp,
+                 rank:POP_RANKS.civilian,
                  age:Phaser.Math.Between(18,36),
                  work:'',
                  house:''

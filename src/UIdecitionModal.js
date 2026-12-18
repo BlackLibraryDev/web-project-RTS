@@ -1,4 +1,3 @@
-import { GameData, resData } from "./core/data.js";
 import { LanguageData } from "./core/translate.js";
 import { COLORS, CSS_COLORS } from "./core/theme.js";
 
@@ -11,9 +10,9 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
     const container  = scene.add.container(scene.scale.width/2, scene.scale.height/2).setDepth(20);
 
 
-    if(type == 'capture'){
-        options.width = 600;
-        options.height = 360;
+    if(type == 'capture' || type == 'garrison'){
+        options.width = 640;
+        options.height = 440;
 
 
     }
@@ -78,18 +77,19 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
      container.add( [overlay,  menuBg , titleTxt, subTxt,  Bt_A, Bt_B, Btconfirm]);
 
     let confirm_add = null;
-    if(type == 'capture'){
-        confirm_add =  makeCaptureModal(scene,container, options);
+    if(type == 'capture' || type == 'garrison'){
+        confirm_add = makeCaptureModal(scene, container, options);
     }
         
-    Btconfirm.on('pointerdown', ()=>{
-        if(onConfirm) onConfirm();
+    const confirmSelection = ()=>{
+        if(confirm_add && !confirm_add.canConfirm()) return;
+        const result = onConfirm?.(confirm_add?.getSelection());
+        if(result === false) return;
         closeModal();
-    });
+    };
+    Btconfirm.on('pointerdown', confirmSelection);
     Bt_A.on('pointerdown', ()=>{
-        if(onConfirm) onConfirm();
-        if(confirm_add) confirm_add();
-        closeModal();
+        confirmSelection();
     });
     Bt_B.on('pointerdown', ()=>{
         if(onConfirm2) onConfirm2();
@@ -109,71 +109,72 @@ export function makeDeciitonModal(scene, type = '', options= {}, onConfirm =null
     
     return container;
 }
-function makeCaptureModal(scene, container, options ){
+export const SQUAD_CAPACITY = 4;
 
-    const fontStyle ={
-        fontFamily:'Arial',
-        fontSize: '20px',
-        fill: CSS_COLORS.white,
-        align: 'center',
-        padding:{ x: 2, y: 2 },
-    } 
-
-    const res = resData.getRes(GameData.saveData.storageID);
-    if(options.pop.length>0){
-        container.items.subText.text += `\nThey will not join your faction.\n`;
-    }
-    
-    let num = 0;
-    const func = (value = 0)=>{
-        if(value>0){
-            if(num< res.pop.length) num++
-        }else if(value<0){
-            if(num>1) num--;
+function makeCaptureModal(scene, container, options) {
+    const map = scene.scene.get('metaMap');
+    const people = [];
+    for (const row of map.mapDatas) {
+        for (const tile of row) {
+            if (tile.team !== 1) continue;
+            if (options.sourceTile && tile !== options.sourceTile) continue;
+            for (const person of tile.pop ?? []) people.push({ person, sourceTile: tile });
         }
-        text2.text = `라이플맨(${num}/${res.pop.length})`;
     }
-    const confirm = () =>{
-        if(num>0){
-            for( let i = 0 ; i < res.pop.length ; i++){
-                const person = res.pop[i];
-                person.house = '';
-                options.pop.push( person );
-                res.pop.splice(i,1);
-                i--;
-            }
+
+    const selected = new Set();
+    const pageSize = 5;
+    let page = 0;
+    const pageCount = Math.max(1, Math.ceil(people.length / pageSize));
+    const style = { fontFamily: 'Arial', fontSize: '18px', fill: CSS_COLORS.white };
+    const panel = scene.add.container(0, 0);
+    const count = scene.add.text(-290, -57, '', style);
+    const rows = scene.add.container(0, 0);
+    const pageText = scene.add.text(0, 169, '', style).setOrigin(0.5);
+    const previous = scene.makeButton(-110, 169, 42, 32, '‹');
+    const next = scene.makeButton(110, 169, 42, 32, '›');
+    panel.add([count, rows, pageText, previous, next]);
+    container.add(panel);
+
+    function refresh() {
+        const populationLabel = options.sourceTile ? '현재 타일 인구 ' : '소유 타일 인구 ';
+        count.setText('분대 인원 ' + selected.size + '/' + SQUAD_CAPACITY + '  ·  ' + populationLabel + people.length + '명');
+        pageText.setText((page + 1) + ' / ' + pageCount);
+        previous.setAlpha(page > 0 ? 1 : 0.35);
+        next.setAlpha(page + 1 < pageCount ? 1 : 0.35);
+        rows.removeAll(true);
+        if (!people.length) {
+            rows.add(scene.add.text(0, 30, '배정할 인구가 없습니다.', style).setOrigin(0.5));
+            return;
         }
-        scene.calculateData();
-        scene.forceUpdateTileInfo();
-        scene.renderResourceBar();
+        people.slice(page * pageSize, (page + 1) * pageSize).forEach((entry, index) => {
+            const y = -25 + index * 36;
+            const active = selected.has(entry);
+            const bg = scene.add.rectangle(-290, y, 580, 32,
+                active ? COLORS.primaryBlue : COLORS.modalSurface, 0.95)
+                .setOrigin(0).setStrokeStyle(1, COLORS.white)
+                .setInteractive({ useHandCursor: true });
+            bg.on('pointerdown', () => {
+                if (selected.has(entry)) selected.delete(entry);
+                else if (selected.size < SQUAD_CAPACITY) selected.add(entry);
+                refresh();
+            });
+            const label = scene.add.text(-280, y + 5,
+                (active ? '✓' : '□') + '  ' + (entry.person.tag ?? '') + '  ·  ' + (entry.person.age ?? '?') + '세', style);
+            const location = scene.add.text(278, y + 5,
+                '(' + entry.sourceTile.q + ', ' + entry.sourceTile.r + ')', style).setOrigin(1, 0);
+            rows.add([bg, label, location]);
+        });
     }
-
-    const ct = scene.add.container(-160,0);
-
-    const box = scene.add.rectangle(0, 40,200,80 ,COLORS.black,0.7).setStrokeStyle(2,COLORS.white).setOrigin(0,0);
-    const text = scene.add.text(0, 40, '병력 선택', fontStyle).setOrigin(0,0);
-    const text2 = scene.add.text(5, 80, `라이플맨 (${num}/${res.pop.length})`, fontStyle).setOrigin(0,0).setFontSize(24);
-
-    const weapon = scene.add.rectangle(210, 40,100,80 ,COLORS.black,0.7).setStrokeStyle(2,COLORS.white).setOrigin(0,0);
-    const weaponText = scene.add.text(210, 40, '무기', fontStyle).setOrigin(0,0);
-    const weaponText2 = scene.add.text(215, 80, 'AKM', fontStyle).setOrigin(0,0).setFontSize(24);
-
-    const btDown= scene.makeButton(-30 ,80, 40,40, '-');
-    btDown.on('pointerdown', () => {
-        func(-1);
-    });
-    const btUp = scene.makeButton(340,80, 40,40, '+');
-    btUp.on('pointerdown', () => {
-        func(1);
-    });
-
-    ct.add([box, text, text2, weapon, weaponText, weaponText2, btUp, btDown]);
-
-    func();
-    container.add(ct);
-
-    return confirm;
+    previous.on('pointerdown', () => { if (page > 0) { page--; refresh(); } });
+    next.on('pointerdown', () => { if (page + 1 < pageCount) { page++; refresh(); } });
+    refresh();
+    return {
+        canConfirm: () => selected.size > 0,
+        getSelection: () => [...selected]
+    };
 }
+
 export function makeTileDecisionModal(scene, titleMessage, infoMessage, onConfirm =null , onConfirm2=null){
 
         if(scene.decisionContainer!=null) {
